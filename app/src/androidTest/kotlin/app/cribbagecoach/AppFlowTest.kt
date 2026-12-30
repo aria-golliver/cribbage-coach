@@ -211,7 +211,6 @@ class AppFlowTest {
     fun settingsAndTheScoringChartOpenAndClose() {
         button("Settings").performScrollTo().performClick()
         button("Count my own hands").performScrollTo().performClick()
-        for (look in listOf("Classic", "Cute")) button(look).performScrollTo().performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         button("Scoring chart").performScrollTo().performClick()
         compose.onNodeWithText("During the play").assertExists()

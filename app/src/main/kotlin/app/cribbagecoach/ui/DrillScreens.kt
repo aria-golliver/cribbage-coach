@@ -31,7 +31,7 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,7 +84,7 @@ fun CountDrillScreen(onClose: () -> Unit) {
                     PaperText(
                         if (isRight) "$total is right" else "You said $said. It's $total.",
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isRight) palette.good else palette.caution,
+                        color = if (isRight) Palette.good else Palette.caution,
                     )
                 }
                 CountBreakdown(drill.hand, drill.starter, drill.isCrib)
@@ -165,7 +165,7 @@ private fun Comparison(view: PlayerView, chosen: Set<Card>) {
                 PaperText(name, fontWeight = FontWeight.Bold)
                 PaperText(
                     "Hand ${points(option.averageHand)}, $crib for the crib, comes to ${points(option.net)}",
-                    color = palette.inkSoft,
+                    color = Palette.inkSoft,
                 )
             }
         }
@@ -201,7 +201,7 @@ private fun DrillLayout(
 ) {
     Column(Modifier.fillMaxSize()) {
         TopBar(title, onClose) {
-            if (tally != null) Text(tally, Modifier.padding(end = 12.dp), color = palette.onTableSoft)
+            if (tally != null) Text(tally, Modifier.padding(end = 12.dp), color = Palette.onTableSoft)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),

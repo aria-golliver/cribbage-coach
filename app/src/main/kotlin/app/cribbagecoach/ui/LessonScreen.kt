@@ -40,81 +40,78 @@ import app.cribbagecoach.lessons.QuizStep
 import app.cribbagecoach.lessons.ReadStep
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 @Composable
-fun LessonScreen(lesson: Lesson, next: Lesson?, onFinished: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
+fun LessonScreen(lesson: Lesson, onFinished: () -> Unit, onClose: () -> Unit) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     /** Steps before this one have been done, so going back does not mean doing them again. */
     var reached by rememberSaveable { mutableIntStateOf(0) }
-    var isFinished by rememberSaveable { mutableStateOf(false) }
+    val step = lesson.steps[index]
 
     Column(Modifier.fillMaxSize()) {
         TopBar(lesson.title, onClose)
-        LinearProgressIndicator(
-            progress = { if (isFinished) 1f else index.toFloat() / lesson.steps.size },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clearAndSetSemantics {},
-            trackColor = palette.raised,
-        )
-        if (isFinished) {
-            Finished(lesson, next, onNext, onClose)
-        } else {
-            val step = lesson.steps[index]
-            key(index) {
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    CoachSays(
-                        Mood.HAPPY,
-                        beside = {
-                            Text(
-                                step.title,
-                                Modifier.semantics { heading() },
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                        },
-                    ) { PaperText(step.text, style = MaterialTheme.typography.bodyLarge) }
-                    StepBody(step, onSolved = { reached = maxOf(reached, index + 1) })
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (index > 0) SideButton("Back", { index-- })
-                MainButton(
-                    if (index == lesson.steps.lastIndex) "Finish" else "Next",
-                    onClick = {
-                        reached = maxOf(reached, index + 1)
-                        if (index == lesson.steps.lastIndex) {
-                            isFinished = true
-                            onFinished()
-                        } else {
-                            index++
-                        }
+        Progress(index.toFloat() / lesson.steps.size)
+        key(index) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                CoachSays(
+                    Mood.HAPPY,
+                    beside = {
+                        Text(
+                            step.title,
+                            Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
                     },
-                    modifier = Modifier.weight(1f),
-                    enabled = step is ReadStep || reached > index,
-                )
+                ) { PaperText(step.text, style = MaterialTheme.typography.bodyLarge) }
+                StepBody(step, onSolved = { reached = maxOf(reached, index + 1) })
             }
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (index > 0) SideButton("Back", { index-- })
+            MainButton(
+                if (index == lesson.steps.lastIndex) "Finish" else "Next",
+                onClick = {
+                    reached = maxOf(reached, index + 1)
+                    if (index == lesson.steps.lastIndex) onFinished() else index++
+                },
+                modifier = Modifier.weight(1f),
+                enabled = step is ReadStep || reached > index,
+            )
         }
     }
 }
 
 @Composable
-private fun Finished(lesson: Lesson, next: Lesson?, onNext: () -> Unit, onClose: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        Standing(Pose.CHEERING, 120.dp, Modifier.align(Alignment.CenterHorizontally))
-        Text(
-            "Lesson done",
-            Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.displaySmall,
-            textAlign = TextAlign.Center,
-        )
-        FeltText("You've finished \"${lesson.title}\".", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        if (next != null) MainButton("Next: ${next.title}", onNext, Modifier.fillMaxWidth())
-        SideButton("Back to all lessons", onClose, Modifier.fillMaxWidth())
+private fun Progress(done: Float) = LinearProgressIndicator(
+    progress = { done },
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clearAndSetSemantics {},
+    trackColor = Palette.raised,
+)
+
+@Composable
+fun LessonDoneScreen(lesson: Lesson, next: Lesson?, onNext: () -> Unit, onClose: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        TopBar(lesson.title, onClose)
+        Progress(1f)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            Standing(Pose.CHEERING, 120.dp, Modifier.align(Alignment.CenterHorizontally))
+            Text(
+                "Lesson done",
+                Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.displaySmall,
+                textAlign = TextAlign.Center,
+            )
+            TableText("You've finished \"${lesson.title}\".", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            if (next != null) MainButton("Next: ${next.title}", onNext, Modifier.fillMaxWidth())
+            SideButton("Back to all lessons", onClose, Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -142,7 +139,7 @@ private fun Reply(
         PaperText(
             title,
             style = MaterialTheme.typography.titleMedium,
-            color = if (isRight) palette.good else palette.caution,
+            color = if (isRight) Palette.good else Palette.caution,
         )
         PaperText(text)
     }
@@ -173,8 +170,8 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
         },
     )
     if (step.answers.size > 1) {
-        FeltText("Found ${found.size} of ${step.answers.size}", style = MaterialTheme.typography.titleMedium)
-        for (cards in found) FeltText(cards.sortedWith(Card.ByRank).joinToString(" "))
+        TableText("Found ${found.size} of ${step.answers.size}", style = MaterialTheme.typography.titleMedium)
+        for (cards in found) TableText(cards.sortedWith(Card.ByRank).joinToString(" "))
     }
     when {
         isSolved -> Reply("That's it", step.success, isRight = true)
@@ -236,9 +233,9 @@ private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
     var selected by remember { mutableStateOf(emptyList<Card>()) }
     var isDone by remember { mutableStateOf(false) }
     step.board?.let { FigureView(it) }
-    FeltText(
+    TableText(
         if (step.isDealer) "You deal, so this is your crib." else "The computer deals, so this is their crib.",
-        color = palette.onTableSoft,
+        color = Palette.onTableSoft,
     )
     CardRow(
         step.hand,
@@ -277,12 +274,12 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
     val count = step.sequence.sumOf { it.card.rank.value }
 
     if (step.sequence.isEmpty()) {
-        FeltText("Nothing has been played yet. It's your lead.", color = palette.onTableSoft)
+        TableText("Nothing has been played yet. It's your lead.", color = Palette.onTableSoft)
     } else {
         PlaySequence(step.sequence)
-        FeltText("The count is $count.", style = MaterialTheme.typography.titleMedium)
+        TableText("The count is $count.", style = MaterialTheme.typography.titleMedium)
     }
-    FeltText("Your cards", color = palette.onTableSoft)
+    TableText("Your cards", color = Palette.onTableSoft)
     CardRow(
         step.hand,
         slots = maxOf(step.hand.size, 4),
@@ -353,11 +350,11 @@ private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             enabled = !isDone && i !in wrong,
             shape = MaterialTheme.shapes.medium,
-            color = if (isAnswer) palette.action else palette.raised,
+            color = if (isAnswer) Palette.action else Palette.raised,
             contentColor = when {
-                isAnswer -> palette.onAction
-                i in wrong || isDone -> palette.onTableSoft
-                else -> palette.onTable
+                isAnswer -> Palette.onAction
+                i in wrong || isDone -> Palette.onTableSoft
+                else -> Palette.onTable
             },
         ) {
             Text(option, Modifier.padding(16.dp, 14.dp), style = MaterialTheme.typography.bodyLarge)

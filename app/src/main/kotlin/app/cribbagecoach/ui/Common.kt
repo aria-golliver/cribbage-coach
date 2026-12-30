@@ -38,7 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.R
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 private val RedCard = Regex("(10|[2-9AJQK])?[♥♦]\uFE0E?")
 
@@ -53,15 +53,15 @@ fun withRedSuits(text: String, red: Color): AnnotatedString = buildAnnotatedStri
     append(text.substring(end))
 }
 
-/** Text on the felt that may name cards. */
+/** Text on the table that may name cards. */
 @Composable
-fun FeltText(
+fun TableText(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
-    color: Color = palette.onTable,
+    color: Color = Palette.onTable,
     textAlign: TextAlign? = null,
-) = Text(withRedSuits(text, palette.suitRedOnTable), modifier, color = color, style = style, textAlign = textAlign)
+) = Text(withRedSuits(text, Palette.suitRedOnTable), modifier, color = color, style = style, textAlign = textAlign)
 
 /** Text on paper that may name cards. */
 @Composable
@@ -69,11 +69,11 @@ fun PaperText(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
-    color: Color = palette.ink,
+    color: Color = Palette.ink,
     fontWeight: FontWeight? = null,
     textAlign: TextAlign? = null,
 ) = Text(
-    withRedSuits(text, palette.suitRed),
+    withRedSuits(text, Palette.suitRed),
     modifier,
     color = color,
     fontWeight = fontWeight,
@@ -87,8 +87,8 @@ fun Paper(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     Surface(
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = palette.paper,
-        contentColor = palette.ink,
+        color = Palette.paper,
+        contentColor = Palette.ink,
         shadowElevation = 3.dp,
     ) {
         Column(Modifier.padding(16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
@@ -110,7 +110,7 @@ fun TopBar(title: String, onClose: () -> Unit, actions: @Composable RowScope.() 
 
 @Composable
 fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
-    IconButton(onClick) { Icon(painterResource(icon), label, tint = palette.onTable) }
+    IconButton(onClick) { Icon(painterResource(icon), label, tint = Palette.onTable) }
 }
 
 @Composable
@@ -122,8 +122,8 @@ fun MainButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         colors = ButtonDefaults.buttonColors(
-            disabledContainerColor = palette.idle,
-            disabledContentColor = palette.onTableSoft,
+            disabledContainerColor = Palette.idle,
+            disabledContentColor = Palette.onTableSoft,
         ),
     ) {
         Text(label, textAlign = TextAlign.Center)
@@ -138,11 +138,11 @@ fun SideButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        border = BorderStroke(1.dp, if (enabled) palette.onTableSoft else palette.raised),
+        border = BorderStroke(1.dp, if (enabled) Palette.onTableSoft else Palette.raised),
         colors = ButtonDefaults.outlinedButtonColors(
             // Keeps a patterned table from showing through behind the label.
-            containerColor = palette.table.copy(alpha = 0.7f),
-            contentColor = palette.onTable,
+            containerColor = Palette.table.copy(alpha = 0.7f),
+            contentColor = Palette.onTable,
         ),
     ) {
         Text(label, textAlign = TextAlign.Center)
@@ -164,8 +164,8 @@ fun ScorePad(onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     .semantics { contentDescription = "$points points" },
                 shape = RoundedCornerShape(10.dp),
-                color = palette.raised,
-                contentColor = palette.onTable,
+                color = Palette.raised,
+                contentColor = Palette.onTable,
             ) {
                 Row(
                     Modifier.padding(vertical = 10.dp),

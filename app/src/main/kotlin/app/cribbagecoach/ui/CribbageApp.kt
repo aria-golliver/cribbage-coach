@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.AppViewModel
 import app.cribbagecoach.lessons.Lessons
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 /** Screens are plain strings so that the back stack can be saved as it is. */
 private object Route {
@@ -33,6 +33,7 @@ private object Route {
     const val SETTINGS = "settings"
     const val SCORING = "scoring"
     const val LESSON = "lesson/"
+    const val LESSON_DONE = "lesson-done/"
 }
 
 @Composable
@@ -49,7 +50,7 @@ fun CribbageApp(model: AppViewModel) {
         contentAlignment = Alignment.TopCenter,
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides palette.onTable,
+            LocalContentColor provides Palette.onTable,
             LocalWhereabouts provides remember { Whereabouts() },
         ) {
             // Keeps each screen's scroll position while another is on top of it.
@@ -125,15 +126,18 @@ private fun Screen(
         Route.SETTINGS -> SettingsScreen(model.settings, onChange = model::change, onClose = back)
         Route.SCORING -> ScoringScreen(onClose = back)
         else -> {
-            val lesson = Lessons.byId(route.removePrefix(Route.LESSON)) ?: return
-            val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)
-            LessonScreen(
-                lesson = lesson,
-                next = next,
-                onFinished = { model.finishLesson(lesson.id) },
-                onNext = { next?.let { replace(Route.LESSON + it.id) } },
-                onClose = back,
-            )
+            val lesson = Lessons.byId(route.substringAfter('/')) ?: return
+            if (route.startsWith(Route.LESSON)) {
+                val finish = {
+                    model.finishLesson(lesson.id)
+                    // A page of its own, so that the lesson starts over the next time.
+                    replace(Route.LESSON_DONE + lesson.id)
+                }
+                LessonScreen(lesson, onFinished = finish, onClose = back)
+            } else {
+                val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)
+                LessonDoneScreen(lesson, next, onNext = { next?.let { replace(Route.LESSON + it.id) } }, onClose = back)
+            }
         }
     }
 }

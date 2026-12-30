@@ -19,11 +19,7 @@ data class Settings(
     val coach: Boolean = true,
     /** Ask the player to count their own hands before showing the answer. */
     val countOwnHands: Boolean = false,
-    val look: Look = Look.CUTE,
 )
-
-/** How the table and the cards are drawn. */
-enum class Look { CUTE, CLASSIC }
 
 /** Everything needed to pick a game up again later. */
 @Serializable

@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.cribbagecoach.R
 import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.lessons.Track
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 @Composable
 fun LearnScreen(
@@ -112,8 +112,8 @@ fun Entry(title: String, summary: String, number: Int? = null, isDone: Boolean =
         onClick,
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = palette.raised,
-        contentColor = palette.onTable,
+        color = Palette.raised,
+        contentColor = Palette.onTable,
     ) {
         Row(
             Modifier.padding(16.dp, 12.dp),
@@ -123,7 +123,7 @@ fun Entry(title: String, summary: String, number: Int? = null, isDone: Boolean =
             if (number != null) Badge(number, isDone)
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = palette.onTableSoft)
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = Palette.onTableSoft)
             }
         }
     }
@@ -134,8 +134,8 @@ private fun Badge(number: Int, isDone: Boolean) {
     Surface(
         Modifier.size(34.dp),
         shape = CircleShape,
-        color = if (isDone) palette.action else palette.background.last(),
-        contentColor = if (isDone) palette.onAction else palette.onTable,
+        color = if (isDone) Palette.action else Palette.background.last(),
+        contentColor = if (isDone) Palette.onAction else Palette.onTable,
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (isDone) {

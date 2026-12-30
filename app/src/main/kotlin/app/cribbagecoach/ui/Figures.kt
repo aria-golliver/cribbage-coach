@@ -21,7 +21,7 @@ import app.cribbagecoach.rules.PegScorer
 import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.PlayedCard
 import app.cribbagecoach.rules.Seat
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 @Composable
 fun FigureView(figure: Figure, modifier: Modifier = Modifier) {
@@ -46,10 +46,10 @@ private fun Captioned(caption: String?, modifier: Modifier, content: @Composable
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         content()
         if (caption != null) {
-            FeltText(
+            TableText(
                 caption,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onTableSoft,
+                color = Palette.onTableSoft,
                 textAlign = TextAlign.Center,
             )
         }
@@ -71,14 +71,14 @@ fun PlaySequence(sequence: List<PlayedCard>, modifier: Modifier = Modifier) {
                 Text(
                     if (played.seat == Seat.YOU) "You" else "Computer",
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.peg(played.seat),
+                    color = Palette.peg(played.seat),
                 )
                 CardFace(played.card, 52.dp, Modifier.padding(vertical = 4.dp))
                 Text("${soFar.sumOf { it.rank.value }}", style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (points > 0) "+$points" else "",
                     style = MaterialTheme.typography.labelLarge,
-                    color = palette.peg(played.seat),
+                    color = Palette.peg(played.seat),
                 )
             }
         }
@@ -89,7 +89,7 @@ fun PlaySequence(sequence: List<PlayedCard>, modifier: Modifier = Modifier) {
 fun PointsTable(rows: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     Paper(modifier) {
         rows.forEachIndexed { i, (what, worth) ->
-            if (i > 0) HorizontalDivider(color = palette.paperLine)
+            if (i > 0) HorizontalDivider(color = Palette.paperLine)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 PaperText(what, Modifier.weight(1f))
                 PaperText(

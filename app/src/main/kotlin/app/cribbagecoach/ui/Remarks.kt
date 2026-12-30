@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.session.TableState
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 /** A hint, or a comment on a move. */
 private data class Remark(val title: String, val text: String, val verdict: Verdict?)
@@ -66,12 +66,12 @@ fun Remarks(table: TableState, isShort: Boolean, log: @Composable () -> Unit) {
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 color = when (said.verdict) {
-                    null -> palette.ink
-                    Verdict.COSTLY -> palette.caution
-                    else -> palette.good
+                    null -> Palette.ink
+                    Verdict.COSTLY -> Palette.caution
+                    else -> Palette.good
                 },
             )
-            if (!isOpen) PaperText("Why?", style = MaterialTheme.typography.labelLarge, color = palette.inkSoft)
+            if (!isOpen) PaperText("Why?", style = MaterialTheme.typography.labelLarge, color = Palette.inkSoft)
         }
         if (isOpen) PaperText(said.text)
     }

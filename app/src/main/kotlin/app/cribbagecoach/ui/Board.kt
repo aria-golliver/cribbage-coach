@@ -30,7 +30,6 @@ import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.ui.theme.Palette
-import app.cribbagecoach.ui.theme.palette
 
 private const val STREET = 30
 private const val STREETS = 4
@@ -57,14 +56,13 @@ fun Board(scores: PerSeat<Int>, backPegs: PerSeat<Int>, modifier: Modifier = Mod
     val yours by animateFloatAsState(scores.you.toFloat(), tween(PEG_MILLIS), label = "your peg")
     val theirs by animateFloatAsState(scores.computer.toFloat(), tween(PEG_MILLIS), label = "computer's peg")
     val shape = RoundedCornerShape(10.dp)
-    val colors = palette
     Canvas(
         modifier
             .fillMaxWidth()
             .aspectRatio(COLUMNS / ROWS)
             .shadow(4.dp, shape)
             .clip(shape)
-            .background(Brush.verticalGradient(colors.board))
+            .background(Brush.verticalGradient(Palette.board))
             .semantics {
                 contentDescription = "Board. You have ${scores.you}, the computer has ${scores.computer}, " +
                     "first to $GAME_POINTS wins."
@@ -72,21 +70,21 @@ fun Board(scores: PerSeat<Int>, backPegs: PerSeat<Int>, modifier: Modifier = Mod
     ) {
         val hole = size.width / COLUMNS
         drawGrain()
-        drawArrows(hole, colors.arrow)
+        drawArrows(hole, Palette.arrow)
         for (seat in Seat.entries) {
-            val color = colors.peg(seat)
+            val color = Palette.peg(seat)
             for (n in 0..GAME_POINTS) {
                 val center = holeAt(n, seat) * hole
                 val isEnd = n == 0 || n == GAME_POINTS
                 if (isEnd) drawCircle(color.copy(alpha = 0.35f), hole * 0.42f, center)
-                drawCircle(colors.hole, hole * 0.21f, center)
+                drawCircle(Palette.hole, hole * 0.21f, center)
                 if (n % 5 == 0 && !isEnd) drawCircle(color.copy(alpha = 0.55f), hole * 0.12f, center)
             }
         }
         for (seat in Seat.entries) {
             val front = if (seat == Seat.YOU) yours else theirs
-            drawPeg(pointAt(backPegs[seat].toFloat(), seat) * hole, hole, colors.peg(seat), isFront = false)
-            drawPeg(pointAt(front, seat) * hole, hole, colors.peg(seat), isFront = true)
+            drawPeg(pointAt(backPegs[seat].toFloat(), seat) * hole, hole, Palette.peg(seat), isFront = false)
+            drawPeg(pointAt(front, seat) * hole, hole, Palette.peg(seat), isFront = true)
         }
     }
 }

@@ -10,17 +10,13 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.R
-import app.cribbagecoach.session.Look
-import app.cribbagecoach.ui.theme.LocalLook
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
-/** What everything lies on. The cute look scatters faint hearts, paws, stars and clouds over it. */
+/** What everything lies on, with faint hearts, paws, stars and clouds scattered over it. */
 @Composable
 fun Modifier.tableBackground(): Modifier {
-    val plain = background(Brush.verticalGradient(palette.background))
-    if (LocalLook.current != Look.CUTE) return plain
-    val pattern = painterResource(R.drawable.cute_pattern)
-    return plain.drawBehind {
+    val pattern = painterResource(R.drawable.table_pattern)
+    return background(Brush.verticalGradient(Palette.background)).drawBehind {
         val tile = TILE.toPx()
         for (row in 0..(size.height / tile).toInt()) {
             for (column in 0..(size.width / tile).toInt()) {

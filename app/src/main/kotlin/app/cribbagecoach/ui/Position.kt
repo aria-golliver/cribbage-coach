@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 /** A moment from a hand as the player saw it: who deals, what has been laid, and the cards to choose from. */
 @Composable
@@ -49,4 +49,4 @@ private fun PlayerView.facts(): List<String> = buildList {
 
 @Composable
 fun SmallPrint(text: String) =
-    FeltText(text, style = MaterialTheme.typography.bodyMedium, color = palette.onTableSoft)
+    TableText(text, style = MaterialTheme.typography.bodyMedium, color = Palette.onTableSoft)

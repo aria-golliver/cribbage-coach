@@ -64,7 +64,7 @@ import app.cribbagecoach.session.Scene
 import app.cribbagecoach.session.ScoreFlash
 import app.cribbagecoach.session.TableState
 import app.cribbagecoach.session.describe
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 @Composable
 fun GameScreen(
@@ -138,13 +138,13 @@ private fun ScoreChip(name: String, dealing: String, seat: Seat, table: TableSta
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(10.dp).background(palette.peg(seat), CircleShape))
+                Box(Modifier.size(10.dp).background(Palette.peg(seat), CircleShape))
                 Text("$score", style = MaterialTheme.typography.titleLarge)
             }
             Text(
                 if (isDealer) dealing else name,
                 style = MaterialTheme.typography.labelMedium,
-                color = palette.onTableSoft,
+                color = Palette.onTableSoft,
                 autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize),
                 maxLines = 1,
             )
@@ -169,9 +169,9 @@ private fun Flash(flash: ScoreFlash, modifier: Modifier) {
                 alpha = (2f - 2f * progress.value).coerceAtMost(1f)
                 translationY = -10.dp.toPx() * progress.value
             }
-            .background(palette.peg(flash.seat), RoundedCornerShape(8.dp))
+            .background(Palette.peg(flash.seat), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp),
-        color = palette.onPeg,
+        color = Palette.onPeg,
         style = MaterialTheme.typography.titleLarge,
     )
 }
@@ -196,7 +196,7 @@ private fun Instruction(text: String, hasCoach: Boolean) {
     if (hasCoach) {
         CoachSays(Mood.HAPPY) { PaperText(text, style = MaterialTheme.typography.bodyLarge) }
     } else {
-        FeltText(text)
+        TableText(text)
     }
 }
 
@@ -273,7 +273,7 @@ private fun LaidCards(laid: List<PlayedCard>, count: Int, isShort: Boolean) {
             Modifier.semantics(mergeDescendants = true) {},
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Count", style = MaterialTheme.typography.labelMedium, color = palette.onTableSoft)
+            Text("Count", style = MaterialTheme.typography.labelMedium, color = Palette.onTableSoft)
             Text("$count", style = countStyle)
         }
         BoxWithConstraints(Modifier.weight(1f).heightIn(min = cardHeight(cardWidth) + stagger)) {
@@ -343,7 +343,7 @@ private fun UpNext(hand: ShownHand, table: TableState, isFaceUp: Boolean) {
             repeat(hand.cards.size) { CardBack(56.dp) }
             CardFace(starter, 56.dp, Modifier.padding(start = 8.dp))
         }
-        FeltText("The non-dealer's hand is always counted first.", style = MaterialTheme.typography.bodyMedium)
+        TableText("The non-dealer's hand is always counted first.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -366,7 +366,7 @@ private fun Counted(hand: ShownHand, table: TableState, hasCoach: Boolean) {
             }
         } else {
             title()
-            FeltText(result)
+            TableText(result)
         }
     }
     CountBreakdown(hand.cards, starter, hand.isCrib)
@@ -384,7 +384,7 @@ private fun Result(game: GameState, modifier: Modifier = Modifier) {
         Standing(if (won) Pose.CHEERING else Pose.COMFORTING, 96.dp)
         Column(Modifier.weight(1f)) {
             Text(if (won) "You win" else "The computer wins", style = MaterialTheme.typography.displaySmall)
-            FeltText("${game.scores.you} to ${game.scores.computer}.$margin")
+            TableText("${game.scores.you} to ${game.scores.computer}.$margin")
         }
     }
 }
@@ -398,7 +398,7 @@ private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
     ) {
         lines.takeLast(2).forEachIndexed { i, line ->
             val isNewest = i == lines.takeLast(2).lastIndex
-            FeltText(
+            TableText(
                 line,
                 Modifier.alpha(if (isNewest) 1f else 0.7f),
                 style = MaterialTheme.typography.bodyMedium,
@@ -414,7 +414,7 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
     val playable = table.game.playable(Seat.YOU)
     Box(Modifier.fillMaxWidth().heightIn(min = 96.dp), contentAlignment = Alignment.BottomCenter) {
         if (hand.isEmpty()) {
-            Text("You're out of cards", Modifier.align(Alignment.Center), color = palette.onTableSoft)
+            Text("You're out of cards", Modifier.align(Alignment.Center), color = Palette.onTableSoft)
         } else {
             CardRow(
                 hand,
@@ -455,7 +455,7 @@ private fun Note(note: GuideNote, onDismiss: () -> Unit) {
             .padding(16.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, palette.action, MaterialTheme.shapes.medium)) {
+        CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, Palette.action, MaterialTheme.shapes.medium)) {
             PaperText(note.title, style = MaterialTheme.typography.titleLarge)
             PaperText(
                 note.text,

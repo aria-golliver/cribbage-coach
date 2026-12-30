@@ -24,9 +24,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.ai.Level
-import app.cribbagecoach.session.Look
 import app.cribbagecoach.session.Settings
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 @Composable
 fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onClose: () -> Unit) {
@@ -38,15 +37,6 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onClose: ()
             }
             Choice("Standard", "Sensible discards and careful play", settings.level == Level.STANDARD) {
                 onChange(settings.copy(level = Level.STANDARD))
-            }
-        }
-        Heading("Table and cards")
-        Column(Modifier.selectableGroup()) {
-            Choice("Cute", "Pastels, and suits with little faces", settings.look == Look.CUTE) {
-                onChange(settings.copy(look = Look.CUTE))
-            }
-            Choice("Classic", "Green felt and a wooden board", settings.look == Look.CLASSIC) {
-                onChange(settings.copy(look = Look.CLASSIC))
             }
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -89,7 +79,7 @@ private fun OptionRow(title: String, text: String, modifier: Modifier, control: 
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = palette.onTableSoft)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.onTableSoft)
         }
         control()
     }

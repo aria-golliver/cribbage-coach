@@ -30,7 +30,7 @@ import app.cribbagecoach.rules.HandScore
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.ShowItem
 import app.cribbagecoach.rules.ShowKind
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 
 /**
  * A hand with its count itemised the way it is said aloud, running total and all. Tapping a line
@@ -68,7 +68,7 @@ private fun CountLines(score: HandScore, chosen: ShowItem?, onChoose: (ShowItem)
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(if (item == chosen) palette.paperLine else palette.paper)
+                .background(if (item == chosen) Palette.paperLine else Palette.paper)
                 .clickable(onClickLabel = "Show these cards") { onChoose(item) }
                 .heightIn(min = 36.dp)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -77,11 +77,11 @@ private fun CountLines(score: HandScore, chosen: ShowItem?, onChoose: (ShowItem)
         ) {
             PaperText(item.describe(), Modifier.weight(1f), fontWeight = FontWeight.Medium)
             PaperText(item.cards.joinToString(" "), textAlign = TextAlign.End)
-            PaperText("+${item.points}", Modifier.width(32.dp), textAlign = TextAlign.End, color = palette.inkSoft)
+            PaperText("+${item.points}", Modifier.width(32.dp), textAlign = TextAlign.End, color = Palette.inkSoft)
             PaperText("$running", Modifier.width(28.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
         }
     }
-    HorizontalDivider(color = palette.paperLine)
+    HorizontalDivider(color = Palette.paperLine)
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
         Text("Total", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         Text("${score.total}", style = MaterialTheme.typography.titleMedium)

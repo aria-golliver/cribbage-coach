@@ -20,7 +20,7 @@ import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
-import app.cribbagecoach.ui.theme.palette
+import app.cribbagecoach.ui.theme.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -123,7 +123,7 @@ fun Comment(feedback: Feedback) {
     PaperText(
         feedback.title,
         style = MaterialTheme.typography.titleMedium,
-        color = if (feedback.verdict == Verdict.COSTLY) palette.caution else palette.good,
+        color = if (feedback.verdict == Verdict.COSTLY) Palette.caution else Palette.good,
     )
     PaperText(feedback.text)
 }
@@ -132,7 +132,7 @@ fun Comment(feedback: Feedback) {
 @Composable
 fun Circumstances(view: PlayerView) {
     Column {
-        FeltText(
+        TableText(
             when {
                 view.starter != null -> if (view.isDealer) "You deal." else "The computer deals."
                 view.isDealer -> "You deal: it's your crib."

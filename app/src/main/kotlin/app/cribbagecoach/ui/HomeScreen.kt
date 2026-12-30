@@ -58,7 +58,7 @@ fun HomeScreen(
             style = MaterialTheme.typography.displaySmall,
             textAlign = TextAlign.Center,
         )
-        FeltText(
+        TableText(
             if (isNewPlayer) {
                 "New to cribbage? Start with the lessons, then play your first hand with every step explained."
             } else {

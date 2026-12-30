@@ -17,7 +17,7 @@ data class GameRecord(
     val endedAt: Long,
     val scores: PerSeat<Int>,
     val level: Level,
-    /** What the player chose, in order. Some or all is missing if the game began in an older version of the app. */
+    /** What the player chose, in order. A game that began in an older version of the app lacks its first choices. */
     val choices: List<Choice> = emptyList(),
 ) {
     val winner: Seat get() = if (scores.you > scores.computer) Seat.YOU else Seat.COMPUTER

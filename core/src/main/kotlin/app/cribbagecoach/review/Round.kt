@@ -11,9 +11,7 @@ data class Question(
     val view: PlayerView,
     /** False for a position made up for practice, even one that the player has got wrong before. */
     val isFromGame: Boolean = false,
-) {
-    val isDiscard: Boolean get() = view.starter == null
-}
+)
 
 /** Some questions to answer one after the other, and how that has gone so far. */
 @Serializable

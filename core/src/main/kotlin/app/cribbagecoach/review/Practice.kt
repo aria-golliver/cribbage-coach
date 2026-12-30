@@ -4,6 +4,8 @@ import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.Drills
+import app.cribbagecoach.rules.Card
+import app.cribbagecoach.rules.PlayerView
 import kotlinx.serialization.Serializable
 
 /** Few enough to do every day. */
@@ -75,7 +77,7 @@ data class Practice(
 
     /** The player has only just been told what was better, so it does not come up again today. */
     private fun gotWrong(question: Question, cost: Double, today: Long): Practice {
-        val (before, others) = mistakes.partition { it.question.view == question.view }
+        val (before, others) = mistakes.partition { it.isAbout(question.view) }
         val mistake = Mistake(question, cost = maxOf(cost, before.maxOfOrNull { it.cost } ?: 0.0), dueOn = today + 1)
         return copy(mistakes = (others + mistake).sortedByDescending { it.cost }.take(MISTAKES_KEPT))
     }
@@ -83,7 +85,7 @@ data class Practice(
     private fun gotRight(question: Question, today: Long): Practice {
         val after = mistakes.mapNotNull {
             when {
-                it.question.view != question.view || it.rightOn == today -> it
+                !it.isAbout(question.view) || it.rightOn == today -> it
                 it.rightOn == null -> it.copy(dueOn = today + REST_DAYS, rightOn = today)
                 else -> null
             }
@@ -91,3 +93,8 @@ data class Practice(
         return copy(mistakes = after)
     }
 }
+
+private fun Mistake.isAbout(view: PlayerView): Boolean = question.view.inOrder() == view.inOrder()
+
+/** It is the same position whichever of the two cards was picked first to be tossed. */
+private fun PlayerView.inOrder(): PlayerView = copy(tossed = tossed.sortedWith(Card.ByRank))

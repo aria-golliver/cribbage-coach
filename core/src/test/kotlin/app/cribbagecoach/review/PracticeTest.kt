@@ -77,6 +77,18 @@ class PracticeTest {
     }
 
     @Test
+    fun `it is the same position whichever of the two cards was tossed first`() {
+        val view = drills.nextPlay()
+        val views = listOf(view, view.copy(tossed = view.tossed.reversed()))
+        val game = views.map { Choice(it, it.hand.take(1), wrong, hand = 1) }
+        val practice = Practice().afterGame(game, MONDAY)
+        assertEquals(1, practice.mistakes.size)
+        for (question in views.map { Question(it, isFromGame = true) }) {
+            assertEquals(MONDAY + 4, practice.answered(question, right, MONDAY + 1).mistakes.single().dueOn)
+        }
+    }
+
+    @Test
     fun `a game without anything costly in it changes nothing`() {
         val practice = afterMistakes(1, 2)
         assertEquals(practice, practice.afterGame(emptyList(), MONDAY + 1))
@@ -96,11 +108,11 @@ class PracticeTest {
         val mixed = afterMistakes(1, 2).startFive(MONDAY + 1, drills).questions
         assertEquals(listOf(position(1), position(2)), mixed.take(2).map { it.view })
         assertEquals(listOf(true, true, false, false, false), mixed.map { it.isFromGame })
-        assertEquals(setOf(true, false), mixed.drop(2).map { it.isDiscard }.toSet())
+        assertTrue(mixed.drop(2).areOfBothKinds)
 
         val allNew = Practice().startFive(MONDAY, drills).questions
         assertEquals(5, allNew.toSet().size)
-        assertEquals(setOf(true, false), allNew.map { it.isDiscard }.toSet())
+        assertTrue(allNew.areOfBothKinds)
 
         val allOwn = afterMistakes(1, 2, 3, 4, 5, 6, 7).startFive(MONDAY + 1, drills).questions
         assertEquals((1..5).map(::position), allOwn.map { it.view })
@@ -267,6 +279,9 @@ class PracticeTest {
     private val Practice.next: Question get() = assertNotNull(five?.next)
 
     private val Practice.questions: List<Question> get() = assertNotNull(five).questions
+
+    /** Whether some ask for a discard and others for a card to play. */
+    private val List<Question>.areOfBothKinds: Boolean get() = map { it.view.starter == null }.toSet().size == 2
 
     /** The positions from games that would be among the five of [day]. */
     private fun Practice.dueOn(day: Long): List<PlayerView> =

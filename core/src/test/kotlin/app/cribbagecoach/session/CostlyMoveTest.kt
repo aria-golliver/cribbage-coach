@@ -14,8 +14,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -60,22 +60,24 @@ class CostlyMoveTest {
         val sitting = waiting(Hand.twentyOne, "10C")
         assertEquals(31, sitting.table.count)
         assertEquals(2, sitting.table.game.scores.you)
+        assertEquals(ScoreFlash(id = 1, Seat.YOU, points = 2), sitting.table.flash)
 
         sitting.session.act()
         runCurrent()
         assertEquals(emptyList(), sitting.table.laid)
         assertNull(sitting.table.feedback)
         assertFalse(sitting.table.canTakeBack)
-        sitting.settle()
-        assertEquals(1, sitting.table.game.inHand(Seat.COMPUTER).size)
+        advanceTimeBy(1.seconds)
+        assertEquals(1, sitting.table.game.inHand(Seat.COMPUTER).size, "The computer takes too long to answer")
     }
 
     @Test
-    fun `every comment comes while the card it is about is on the table`() = runTest {
+    fun `every comment comes right after the card, while that is still on the table`() = runTest {
         for (verdict in Verdict.entries) {
             val sitting = Sitting(this, SavedGame(Hand.twentyOne), study = { view -> LowCardCoach(view) { verdict } })
             sitting.choose("10C")
-            sitting.session.table.first { it.feedback != null }
+            if (verdict == Verdict.COSTLY) advanceTimeBy(500.milliseconds) else runCurrent()
+            assertEquals(verdict, sitting.table.feedback?.verdict)
             assertEquals(31, sitting.table.count)
         }
     }

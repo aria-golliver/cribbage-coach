@@ -9,6 +9,7 @@ import app.cribbagecoach.rules.PlayerView
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -143,6 +144,7 @@ class SimulatedGamesTest {
         assertEquals(table.canTakeBack, table.action == TableAction("Carry on"))
         if (table.canTakeBack) {
             assertEquals(Verdict.COSTLY, table.feedback?.verdict)
+            assertNull(table.hint, "The screen would show this in place of the comment")
             assertTrue(!table.canChoose && !table.canAskForHint && table.note == null, "Not waiting in $table")
         }
     }

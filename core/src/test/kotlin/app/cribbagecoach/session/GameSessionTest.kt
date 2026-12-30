@@ -1,6 +1,5 @@
 package app.cribbagecoach.session
 
-import app.cribbagecoach.coach.Guide
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.GAME_POINTS
@@ -36,8 +35,14 @@ class GameSessionTest {
         onMove: (SavedGame) -> Unit = {},
     ) = GameSession(saved, settings, this, Random(seed), onMove = onMove).also { advanceUntilIdle() }
 
+    private var turns = 0
+
+    /** Without this, a test would go on forever if the table stopped answering. */
+    private fun countTurn() = assertTrue(turns++ < 10_000, "The game never ends")
+
     /** Does one sensible thing with whatever the table offers. */
     private fun TestScope.takeTurn(session: GameSession, random: Random) {
+        countTurn()
         val table = session.table.value
         when {
             table.note != null -> session.dismissNote()
@@ -59,7 +64,6 @@ class GameSessionTest {
             val settings = Settings(coach = seed % 3 == 0, countOwnHands = seed % 2 == 0)
             val saved = if (seed % 4 == 0) dealt(Seat.COMPUTER, seed).copy(guided = true) else newGame(seed)
             val session = session(saved, settings, seed)
-            var turns = 0
             while (session.table.value.scene != Scene.GAME_OVER) {
                 val before = session.table.value
                 assertTrue(
@@ -68,7 +72,6 @@ class GameSessionTest {
                 )
                 takeTurn(session, random)
                 assertTrue(before != session.table.value, "Stuck in $before")
-                assertTrue(turns++ < 1000, "The game never ended")
             }
             val game = session.table.value.game
             assertEquals(GAME_POINTS, game.scores[assertNotNull(game.winner)])
@@ -126,6 +129,7 @@ class GameSessionTest {
         while (session.table.value.scene != Scene.PLAY) takeTurn(session, random)
         var sawFinishedCount = false
         while (session.table.value.scene == Scene.PLAY) {
+            countTurn()
             val table = session.table.value
             if (table.canChoose) session.tap(table.game.playable(Seat.YOU).first())
             session.act()
@@ -188,7 +192,7 @@ class GameSessionTest {
 
     @Test
     fun `an explanation that has not been read comes back after a restart`() = runTest {
-        var saved = SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true)
+        var saved = GuidedGame
         val session = session(saved, onMove = { saved = it })
         val random = Random(2)
         var explained = 0
@@ -206,7 +210,7 @@ class GameSessionTest {
     @Test
     fun `a guided game explains itself once and waits to be read`() = runTest {
         val seen = mutableListOf<String>()
-        val session = session(SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true))
+        val session = session(GuidedGame)
         val random = Random(2)
         repeat(150) {
             session.table.value.note?.let { note ->
@@ -221,8 +225,17 @@ class GameSessionTest {
     }
 
     @Test
+    fun `a new setting does not bring the cards to life behind an explanation`() = runTest {
+        val session = session(GuidedGame)
+        val table = session.table.value
+        assertNotNull(table.note)
+        session.settings = Settings(countOwnHands = true)
+        assertEquals(table, session.table.value)
+    }
+
+    @Test
     fun `counting your own hand compares the guess and scores the real points`() = runTest {
-        val session = session(dealt(Seat.COMPUTER), Settings(countOwnHands = true))
+        val session = session(dealt(Seat.COMPUTER, seed = 4), Settings(countOwnHands = true))
         val random = Random(1)
         while (!session.table.value.asksForCount) takeTurn(session, random)
 
@@ -236,6 +249,11 @@ class GameSessionTest {
         assertEquals(OwnCount(assertNotNull(after.game.lastCounted).turn, 29, actual), after.ownCount)
         assertEquals(before.scores.you + actual, after.game.scores.you)
         assertNull(after.note)
+        assertEquals(listOf("Your hand is worth 8."), after.log)
+
+        session.act()
+        advanceUntilIdle()
+        assertNull(session.table.value.ownCount, "By now the table shows another hand")
     }
 
     @Test

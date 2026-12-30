@@ -60,7 +60,7 @@ class GameSession(
     private val pace: Pace = if (saved.guided) Pace.Relaxed else Pace.Normal,
     /** How the coach thinks a choice through. */
     private val study: suspend (PlayerView) -> Study = Coach::study,
-    /** Called with the game to store after every move. */
+    /** Called with the game whenever there is something new in it to store. */
     onMove: (SavedGame) -> Unit = {},
 ) {
     private val engine = GameEngine(random)

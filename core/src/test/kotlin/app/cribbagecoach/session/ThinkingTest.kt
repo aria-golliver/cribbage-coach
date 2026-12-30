@@ -8,6 +8,7 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.viewFor
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,10 +21,12 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -55,6 +58,38 @@ class ThinkingTest {
             }
             assertEquals(studied.distinct(), studied)
         }
+    }
+
+    @Test
+    fun `the coach does all of its thinking where it does not hold up the table`() = runTest {
+        val elsewhere = OtherThread(StandardTestDispatcher(testScheduler))
+        val sitting = Sitting(this, SavedGame(Hand.lead), thinking = elsewhere) { view ->
+            elsewhere.assertInUse()
+            val coach = LowCardCoach(view)
+            object : Study {
+                override fun hint() = coach.hint().also { elsewhere.assertInUse() }
+                override fun feedback(cards: List<Card>) = coach.feedback(cards).also { elsewhere.assertInUse() }
+            }
+        }
+        sitting.session.askForHint()
+        sitting.settle()
+        assertNotNull(sitting.table.hint)
+        sitting.choose("10C")
+        sitting.settle()
+        assertNotNull(sitting.table.feedback)
+    }
+
+    /** Uses [dispatcher] as if it were a thread of its own, and knows whether it is running anything right now. */
+    private class OtherThread(private val dispatcher: CoroutineDispatcher) : CoroutineDispatcher() {
+        private var isInUse = false
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = dispatcher.dispatch(context) {
+            isInUse = true
+            block.run()
+            isInUse = false
+        }
+
+        fun assertInUse() = assertTrue(isInUse, "This would hold up the table")
     }
 
     @Test

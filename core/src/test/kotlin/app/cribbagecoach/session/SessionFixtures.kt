@@ -14,6 +14,8 @@ import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.cardsOf
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +53,7 @@ internal class Sitting(
     settings: Settings = Settings(),
     private val random: Random = Random(1),
     private val dispatcher: CoroutineDispatcher = StandardTestDispatcher(test.testScheduler),
+    private val thinking: CoroutineContext = EmptyCoroutineContext,
     private val study: suspend (PlayerView) -> Study = { LowCardCoach(it) },
 ) {
     /** What the game started from, and everything it has stored since. */
@@ -78,6 +81,7 @@ internal class Sitting(
             settings = settings,
             scope = scope,
             random = random,
+            thinking = thinking,
             study = study,
             onMove = { saves += it; if (closesAfterSaving) close() },
         )

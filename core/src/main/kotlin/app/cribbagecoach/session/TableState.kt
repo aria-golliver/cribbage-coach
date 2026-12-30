@@ -2,6 +2,7 @@ package app.cribbagecoach.session
 
 import app.cribbagecoach.ai.Level
 import app.cribbagecoach.coach.Advice
+import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.GuideNote
 import app.cribbagecoach.rules.Card
@@ -32,6 +33,8 @@ data class SavedGame(
     val guided: Boolean = false,
     /** Ids of the explanations already shown. */
     val seenNotes: Set<String> = emptySet(),
+    /** Every choice the player has made so far, oldest first. */
+    val choices: List<Choice> = emptyList(),
 )
 
 /** Which part of the hand the table is showing. */
@@ -70,6 +73,8 @@ data class TableState(
     val canAskForHint: Boolean = false,
     val hint: Advice? = null,
     val feedback: Feedback? = null,
+    /** True while the table waits after a costly move, which the player can still take back. */
+    val canTakeBack: Boolean = false,
     /** An explanation that holds the game up until it is dismissed. */
     val note: GuideNote? = null,
 ) {

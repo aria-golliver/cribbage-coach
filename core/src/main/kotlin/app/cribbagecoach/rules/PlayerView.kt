@@ -1,9 +1,12 @@
 package app.cribbagecoach.rules
 
+import kotlinx.serialization.Serializable
+
 /**
  * What one player can see. The computer and the coach work from this alone, so neither can peek at
  * the other hand, the crib or the deck.
  */
+@Serializable
 data class PlayerView(
     val seat: Seat,
     val isDealer: Boolean,

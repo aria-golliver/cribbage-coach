@@ -7,6 +7,9 @@ import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Seat
 import kotlinx.serialization.Serializable
 
+/** How many choices to look at again: few enough to remember. */
+private const val LOOK_AT_AGAIN = 3
+
 /** A finished game, kept so that the player can look back on it. */
 @Serializable
 data class GameRecord(
@@ -32,9 +35,4 @@ data class GameRecord(
         get() = stood.filter { it.feedback.verdict == Verdict.COSTLY }
             .sortedByDescending { it.feedback.cost }
             .take(LOOK_AT_AGAIN)
-
-    private companion object {
-        /** Few enough to remember. */
-        const val LOOK_AT_AGAIN = 3
-    }
 }

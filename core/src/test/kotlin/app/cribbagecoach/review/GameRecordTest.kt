@@ -57,11 +57,12 @@ class GameRecordTest {
 
     @Test
     fun `a finished game can be stored and read back`() {
+        val serializer = GameRecord.serializer()
         val record = record(randomGame(seed = 1))
         assertTrue(record.choices.any { it.isDiscard } && record.choices.any { !it.isDiscard })
-        assertEquals(record, Json.decodeFromString<GameRecord>(Json.encodeToString(record)))
+        assertEquals(record, Json.decodeFromString(serializer, Json.encodeToString(serializer, record)))
 
         val withoutChoices = """{"endedAt":5,"scores":{"you":121,"computer":70},"level":"EASY"}"""
-        assertEquals(GameRecord(5, PerSeat(121, 70), Level.EASY), Json.decodeFromString<GameRecord>(withoutChoices))
+        assertEquals(GameRecord(5, PerSeat(121, 70), Level.EASY), Json.decodeFromString(serializer, withoutChoices))
     }
 }

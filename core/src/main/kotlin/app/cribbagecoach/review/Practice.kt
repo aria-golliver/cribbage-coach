@@ -6,6 +6,14 @@ import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.Drills
 import kotlinx.serialization.Serializable
 
+private const val FIVE = 5
+
+/** The costliest come up first, so at five a day any more than this would hardly ever be asked. */
+private const val MISTAKES_KEPT = 60
+
+/** Long enough that getting it right again takes more than remembering the answer. */
+private const val REST_DAYS = 3
+
 /** A position the player got wrong. It is learned once they get it right twice in a row, on different days. */
 @Serializable
 data class Mistake(
@@ -79,15 +87,5 @@ data class Practice(
             }
         }
         return copy(mistakes = after)
-    }
-
-    private companion object {
-        const val FIVE = 5
-
-        /** The costliest come up first, so at five a day any more than this would hardly ever be asked. */
-        const val MISTAKES_KEPT = 60
-
-        /** Long enough that getting it right again takes more than remembering the answer. */
-        const val REST_DAYS = 3
     }
 }

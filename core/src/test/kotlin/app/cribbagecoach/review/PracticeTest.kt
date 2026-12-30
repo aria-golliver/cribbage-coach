@@ -268,7 +268,8 @@ class PracticeTest {
         startFive(day, drills).questions.filter { it.isFromGame }.map { it.view }
 
     /** What is left after closing the app and opening it again. */
-    private fun Practice.reopened(): Practice = Json.decodeFromString(Json.encodeToString(this))
+    private fun Practice.reopened(): Practice =
+        Json.decodeFromString(Practice.serializer(), Json.encodeToString(Practice.serializer(), this))
 
     /** Remembers every answer, and works out from all of them together what is still to be learned. */
     private class Ledger {

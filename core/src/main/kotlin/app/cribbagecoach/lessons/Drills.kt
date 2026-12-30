@@ -1,14 +1,41 @@
 package app.cribbagecoach.lessons
 
+import app.cribbagecoach.ai.ComputerPlayer
 import app.cribbagecoach.ai.DiscardAnalyzer
+import app.cribbagecoach.ai.Level
+import app.cribbagecoach.ai.PlayAnalyzer
+import app.cribbagecoach.ai.PlayOption
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
+import app.cribbagecoach.rules.GameAction
+import app.cribbagecoach.rules.GameEngine
+import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.rules.Phase
+import app.cribbagecoach.rules.PlayerView
+import app.cribbagecoach.rules.Seat
+import app.cribbagecoach.rules.viewFor
 import kotlin.random.Random
 
 data class CountDrill(val hand: List<Card>, val starter: Card, val isCrib: Boolean)
 
-data class DiscardDrill(val hand: List<Card>, val isDealer: Boolean)
+data class DiscardDrill(val hand: List<Card>, val isDealer: Boolean) {
+    /** The same question as it looks in the first hand of a game. */
+    val view: PlayerView
+        get() = PlayerView(
+            seat = Seat.YOU,
+            isDealer = isDealer,
+            score = 0,
+            opponentScore = 0,
+            hand = hand,
+            tossed = emptyList(),
+            starter = null,
+            sequence = emptyList(),
+            finished = emptyList(),
+            opponentCards = hand.size,
+            opponentSaidGo = false,
+        )
+}
 
 /** Endless practice hands. */
 class Drills(private val random: Random = Random.Default) {
@@ -25,6 +52,18 @@ class Drills(private val random: Random = Random.Default) {
         return generateSequence { FullDeck.shuffled(random).take(6).sortedWith(Card.ByRank) }
             .map { hand -> DiscardDrill(hand, isDealer) }
             .first(::hasOneGoodAnswer)
+    }
+
+    /**
+     * Your turn in the play, with one card that is clearly best. Suits do not matter in the play, so any card of
+     * its rank is right. It is the first hand of a game, where the score does not matter yet either.
+     *
+     * In one in five the best card also scores the most. More of those would teach the player to look no further.
+     */
+    fun nextPlay(): PlayerView {
+        val scoresMost = random.nextInt(5) == 0
+        return generateSequence { promisingTurns(scoresMost) }.flatten()
+            .first { hasOneGoodAnswer(it, PlayAnalyzer.analyze(it), scoresMost) }
     }
 
     /** A real deal rarely brings four cards of one suit, which is too seldom to practice flushes. */
@@ -49,6 +88,46 @@ class Drills(private val random: Random = Random.Default) {
             best.net - options[options.size / 2].net >= FAR_BEHIND
     }
 
+    private fun hasOneGoodAnswer(turn: PlayerView, options: List<PlayOption>, scoresMost: Boolean): Boolean {
+        val best = options.first()
+        val runnerUp = options.firstOrNull { it.card.rank != best.card.rank } ?: return false
+        val bestScoresMost = best.pointsNow > 0 && best.pointsNow == options.maxOf { it.pointsNow }
+        return best.net - runnerUp.net >= CLEAR &&
+            best.net - options.last().net >= AT_STAKE &&
+            // Going on after the computer has said go comes up so rarely that it is always welcome.
+            (turn.opponentSaidGo || bestScoresMost == scoresMost)
+    }
+
+    /**
+     * Plays a hand between two sensible players, and picks out your turns that look like a good question. Both
+     * only think [FEW_CARDS] of the other's cards ahead. That is nearly as good as all four, and much faster.
+     */
+    private fun promisingTurns(scoresMost: Boolean): List<PlayerView> = buildList {
+        val engine = GameEngine(random)
+        var game = engine.dealAndToss()
+        while (game.phase == Phase.PLAY) {
+            val turn = game.viewFor(checkNotNull(game.play).turn)
+            val action = if (turn.playable.isEmpty()) {
+                GameAction.SayGo(turn.seat)
+            } else {
+                val options = PlayAnalyzer.analyze(turn.copy(opponentCards = minOf(turn.opponentCards, FEW_CARDS)))
+                if (turn.seat == Seat.YOU && hasOneGoodAnswer(turn, options, scoresMost)) add(turn)
+                GameAction.PlayCard(turn.seat, options.first().card)
+            }
+            game = engine.apply(game, action).state
+        }
+    }
+
+    /** The first hand of a game, up to where the first card is led. */
+    private fun GameEngine.dealAndToss(): GameState {
+        val player = ComputerPlayer(Level.STANDARD, random)
+        val dealt = newGame(Seat.entries.random(random), FullDeck.shuffled(random))
+        val tossed = Seat.entries.fold(dealt) { game, seat ->
+            apply(game, GameAction.Discard(seat, player.chooseDiscard(game.viewFor(seat)))).state
+        }
+        return apply(tossed, GameAction.CutStarter).state
+    }
+
     private companion object {
         /** Every entry is as likely as the next, so big hands turn up more often than in a real deal. */
         val PointsWanted = listOf(0..3, 4..6, 4..6, 4..6, 7..9, 7..9, 7..9, 10..14, 10..14, 15..29)
@@ -58,5 +137,13 @@ class Drills(private val random: Random = Random.Default) {
 
         /** How many points on average the best discard is ahead of the middle of the field. */
         const val FAR_BEHIND = 3.0
+
+        /** How many points on average the best card to play is ahead of every other rank. */
+        const val CLEAR = 0.5
+
+        /** How many points on average it is ahead of the worst card, which the coach then calls costly. */
+        const val AT_STAKE = 1.3
+
+        const val FEW_CARDS = 2
     }
 }

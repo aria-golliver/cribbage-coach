@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.cribbagecoach.AppViewModel
+import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.lessons.Endgame
+import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.review.GameRecord
 import app.cribbagecoach.ui.theme.Palette
@@ -34,15 +37,18 @@ private object Route {
     const val COUNT_DRILL = "drill/count"
     const val DISCARD_DRILL = "drill/discard"
     const val PLAY_DRILL = "drill/play"
+    const val ENDGAME = "endgame"
+    const val CLOSING_GAME = "endgame/closing"
     const val FIVE = "practice/five"
     const val MISTAKES = "practice/mistakes"
     const val PAST_GAMES = "games"
     const val SETTINGS = "settings"
     const val SCORING = "scoring"
 
-    /** These end with the id of a lesson, or with when a game ended. */
+    /** These end with the id of a lesson or a hand, or with when a game ended. */
     const val LESSON = "lesson/"
     const val LESSON_DONE = "lesson-done/"
+    const val LAST_HAND = "hand/"
     const val REVIEW = "review/"
     const val GAME_MISTAKES = "mistakes/"
 }
@@ -138,6 +144,7 @@ private fun Screen(
                 model.guidedGame()
                 open(Route.GAME)
             },
+            onEndgame = { open(Route.ENDGAME) },
             onFive = { open(Route.FIVE) },
             onMistakes = { open(Route.MISTAKES) },
             onCountDrill = { open(Route.COUNT_DRILL) },
@@ -146,6 +153,32 @@ private fun Screen(
             onPastGames = { open(Route.PAST_GAMES) },
             onClose = back,
         )
+        Route.ENDGAME -> EndgameScreen(
+            finished = model.finishedLessons,
+            onHand = {
+                model.startLastHand(it)
+                open(Route.LAST_HAND + it.id)
+            },
+            onClosingGame = {
+                model.startClosingGame()
+                open(Route.CLOSING_GAME)
+            },
+            onClose = back,
+        )
+        Route.CLOSING_GAME -> {
+            val game = model.levelGame
+            if (game == null) {
+                LaunchedEffect(Unit) { model.startClosingGame() }
+            } else {
+                ClosingGameScreen(
+                    game,
+                    onReview = lookBack,
+                    onDone = back,
+                    onScoring = { open(Route.SCORING) },
+                    onClose = back,
+                )
+            }
+        }
         Route.FIVE -> TodaysFiveScreen(model.five, model::startFive, model::answerInFive, onClose = back)
         Route.MISTAKES -> MistakesScreen(model.ownMistakes, model::answer, onClose = back)
         Route.COUNT_DRILL -> CountDrillScreen(onClose = back)
@@ -168,7 +201,11 @@ private fun Screen(
                 }
                 Route.LESSON_DONE -> Lessons.byId(id)?.let { lesson ->
                     val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)
-                    LessonDoneScreen(lesson, next, onNext = { replace(Route.LESSON + it) }, onClose = back)
+                    val goOn = { replace(if (next == null) Route.ENDGAME else Route.LESSON + next.id) }
+                    LessonDoneScreen(lesson, next?.title ?: ENDGAME, onNext = goOn, onClose = back)
+                }
+                Route.LAST_HAND -> Endgame.hands.find { it.id == id }?.let { hand ->
+                    LastHandRoute(hand, model, open, back, replace)
                 }
                 Route.REVIEW -> PastGame(id, model, HOW_IT_WENT, back) {
                     ReviewScreen(it, onPractice = { open(Route.GAME_MISTAKES + id) }, onClose = back)
@@ -192,6 +229,33 @@ private fun PastGame(
 ) {
     val game by produceState<GameRecord?>(null) { value = model.readPastGame(id.toLong()) }
     game?.let { content(it) } ?: TopBar(title, onClose)
+}
+
+@Composable
+private fun LastHandRoute(
+    hand: LastHand,
+    model: AppViewModel,
+    open: (String) -> Unit,
+    back: () -> Unit,
+    replace: (String) -> Unit,
+) {
+    val game = model.levelGame
+    if (game == null) {
+        LaunchedEffect(Unit) { model.startLastHand(hand) }
+    } else if (!game.isPutAway) {
+        val putAway = {
+            if (game.toss?.feedback?.verdict != Verdict.COSTLY) model.finishLesson(hand.id)
+            game.isPutAway = true
+        }
+        LastHandScreen(hand, game, onOver = putAway, onScoring = { open(Route.SCORING) }, onClose = back)
+    } else {
+        val goOn = {
+            val next = Endgame.hands.getOrNull(Endgame.hands.indexOf(hand) + 1)
+            if (next == null) model.startClosingGame() else model.startLastHand(next)
+            replace(if (next == null) Route.CLOSING_GAME else Route.LAST_HAND + next.id)
+        }
+        OutcomeScreen(hand, game, onAgain = { model.startLastHand(hand) }, onNext = goOn, onClose = back)
+    }
 }
 
 private val StackSaver = listSaver<SnapshotStateList<String>, String>(

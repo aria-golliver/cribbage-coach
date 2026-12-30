@@ -19,15 +19,15 @@ import app.cribbagecoach.session.TableState
 import app.cribbagecoach.ui.theme.Palette
 
 /** What the coach has to say at the table. Only a comment on a move has a [verdict]. */
-private data class Remark(val title: String, val text: String, val verdict: Verdict? = null)
+data class Remark(val title: String, val text: String, val verdict: Verdict? = null)
 
 private fun TableState.remark(): Remark? =
     hint?.let { Remark(it.title, it.text) } ?: feedback?.let { Remark(it.title, it.text, it.verdict) }
 
-/** What has just happened, and under it what the coach makes of it. */
+/** What has just happened, and under it what the coach makes of it. Until she has something to say, that is [opening]. */
 @Composable
-fun Remarks(table: TableState, isShort: Boolean, log: @Composable () -> Unit) {
-    val current = table.remark()
+fun Remarks(table: TableState, opening: Remark?, isShort: Boolean, log: @Composable () -> Unit) {
+    val current = table.remark() ?: opening
     // The last remark stays on its paper while that folds away.
     var remark by remember { mutableStateOf(current) }
     if (current != null) remark = current

@@ -1,6 +1,7 @@
 package app.cribbagecoach
 
 import android.content.Context
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +16,14 @@ import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Guide
 import app.cribbagecoach.lessons.Drills
+import app.cribbagecoach.lessons.Endgame
+import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.review.GameRecord
 import app.cribbagecoach.review.Practice
 import app.cribbagecoach.review.Question
 import app.cribbagecoach.review.Round
 import app.cribbagecoach.rules.GameEngine
+import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.session.GameSession
 import app.cribbagecoach.session.SavedGame
@@ -60,9 +64,14 @@ class AppViewModel(private val store: Store) : ViewModel() {
     private var today by mutableLongStateOf(LocalDate.now().toEpochDay())
 
     private val ownTable = Table()
+    private val levelTable = Table()
 
     /** The player's own game. */
     var session: GameSession? by mutableStateOf(null)
+        private set
+
+    /** What is being played of the endgame level. It leaves the player's own game alone. */
+    var levelGame: LevelGame? by mutableStateOf(null)
         private set
 
     fun change(settings: Settings) {
@@ -123,6 +132,26 @@ class AppViewModel(private val store: Store) : ViewModel() {
     suspend fun readPastGames(): List<GameRecord> =
         withContext(Dispatchers.IO) { store.pastGames.mapNotNull(store::pastGame) }
 
+    fun startLastHand(hand: LastHand) = startLevel(hand.id, hand.start)
+
+    /** Kept with the player's other games once it is over. */
+    fun startClosingGame() = startLevel(LevelGame.CLOSING, Endgame.closingGame()) {
+        if (it.game.phase == Phase.GAME_OVER) {
+            keep(it, Level.STANDARD)
+            finishLesson(LevelGame.CLOSING)
+        }
+    }
+
+    /** Always against the same computer and with the coach, whatever the settings say. */
+    private fun startLevel(id: String, start: GameState, onMove: (SavedGame) -> Unit = {}) {
+        val saved = mutableStateOf(SavedGame(start))
+        val session = levelTable.open(saved.value, settings.copy(level = Level.STANDARD, coach = true)) {
+            saved.value = it
+            onMove(it)
+        }
+        levelGame = LevelGame(id, session, saved)
+    }
+
     /** Today's five, or null while they have not been put together. */
     val five: Round? get() = practice.fiveOn(today)
 
@@ -168,5 +197,22 @@ class AppViewModel(private val store: Store) : ViewModel() {
                 AppViewModel(Store(app.getSharedPreferences("cribbage", Context.MODE_PRIVATE), app.filesDir))
             }
         }
+    }
+}
+
+/** One of the last hands of the endgame level, or its closing game. */
+class LevelGame(val id: String, val session: GameSession, saved: State<SavedGame>) {
+    /** The game as of the last move. */
+    val saved: SavedGame by saved
+
+    /** Whether the player has seen enough of the table and wants to know how it went. */
+    var isPutAway by mutableStateOf(false)
+
+    /** The toss that was not taken back, or null if there has not been one. */
+    val toss: Choice? get() = saved.choices.find { it.view.starter == null && !it.takenBack }
+
+    companion object {
+        /** Progress is saved under this name, so it must never change. */
+        const val CLOSING = "endgame-closing"
     }
 }

@@ -26,6 +26,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.lessons.CountStep
 import app.cribbagecoach.lessons.DiscardStep
+import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.FindStep
 import app.cribbagecoach.lessons.Lesson
 import app.cribbagecoach.lessons.Lessons
@@ -70,11 +71,11 @@ class AppFlowTest {
     fun everyLessonCanBeFinished() {
         button("Learn to play").performClick()
         openFromList(Lessons.all.first().title)
-        for ((lesson, next) in Lessons.all.zipWithNext()) {
+        for ((lesson, next) in Lessons.all.zip(Lessons.all.drop(1).map { it.title } + "The endgame")) {
             finish(lesson)
-            button("Next: ${next.title}").performClick()
+            button("Next: $next").performClick()
         }
-        finish(Lessons.all.last())
+        button(Endgame.hands.first().title).assertExists()
     }
 
     @Test
@@ -158,6 +159,58 @@ class AppFlowTest {
         button("Carry on").performClick()
         waitFor(isYourMove)
         for (c in toss) card(c).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFinishedGameIsKeptAndItsMistakesComeBackInPractice() {
+        button("Learn to play").performClick()
+        openFromList("The endgame")
+        openFromList("A close finish")
+        playUntil(hasText("Choose two for the crib"))
+        // The same mistake twice is still only one to practice on.
+        val toss = worstToss()
+        for (c in toss) card(c).performClick()
+        pressMain()
+        waitFor(hasText("Take it back"))
+        button("Take it back").performClick()
+        for (c in toss) card(c).performClick()
+        pressMain()
+        playUntil(hasText("How it went"))
+        button("How it went").performClick()
+        waitFor(hasText("cost you the most", substring = true))
+
+        close()
+        open()
+        button("Learn and practice").performClick()
+        openFromList("See how they went")
+        waitFor(hasText(" won, ", substring = true))
+        compose.onNode(hasText(" won, ", substring = true) and hasClickAction()).performClick()
+        waitFor(hasText("cost you the most", substring = true))
+        button("Practice your mistakes").performClick()
+        waitFor(hasText("This is from one of your games", substring = true))
+        answer()
+        waitFor(hasText("Next"))
+        button("Next").performClick()
+        button("Next").assertDoesNotExist()
+    }
+
+    @Test
+    fun theEndgameLevelGoesFromOneHandToTheNext() {
+        val (hand, next) = Endgame.hands
+        button("Learn to play").performClick()
+        openFromList("The endgame")
+        button(hand.title).performClick()
+        compose.onNodeWithText(hand.intro).assertExists()
+        for (c in hand.best) card(c).performClick()
+        pressMain()
+        playUntil(hasText("How it went"))
+        button("How it went").performClick()
+        compose.onNodeWithText(hand.takeaway).assertExists()
+        waitFor(hasText("(yours)", substring = true))
+        button("Next").performClick()
+        compose.onNodeWithText(next.intro).assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasText(hand.title) and hasContentDescription("Finished")).assertExists()
     }
 
     @Test

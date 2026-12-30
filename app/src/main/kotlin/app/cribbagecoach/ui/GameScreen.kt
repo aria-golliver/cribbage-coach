@@ -65,13 +65,18 @@ import app.cribbagecoach.session.TableState
 import app.cribbagecoach.session.describe
 import app.cribbagecoach.ui.theme.Palette
 
-/** The table. Once the game is over, the buttons in [whenOver] take the place of the usual ones. */
+/**
+ * The table. The coach has the [opening] to say before the player's next toss. Once a game [isOver], the buttons in
+ * [whenOver] take the place of the usual ones.
+ */
 @Composable
 fun GameScreen(
     session: GameSession,
     onScoring: () -> Unit,
-    onSettings: () -> Unit,
+    onSettings: (() -> Unit)?,
     onClose: () -> Unit,
+    opening: Remark? = null,
+    isOver: (GameState) -> Boolean = { it.winner != null },
     whenOver: @Composable RowScope.() -> Unit,
 ) {
     val table by session.table.collectAsStateWithLifecycle()
@@ -88,12 +93,13 @@ fun GameScreen(
                 if (counting) {
                     CountPanel(table, isAnswering, hasCoach, session::submitCount, Modifier.weight(1f))
                 } else {
-                    PlayArea(table, hasCoach, Modifier.weight(1f))
+                    val isTossing = table.scene == Scene.DISCARD && !table.game.hasTossed(Seat.YOU)
+                    PlayArea(table, opening.takeIf { isTossing }, hasCoach, Modifier.weight(1f))
                     YourHand(table, session::tap)
                 }
                 if (!isAnswering) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (table.game.winner != null && table.action.enabled) {
+                        if (isOver(table.game) && table.action.enabled) {
                             whenOver()
                         } else {
                             if (table.canAskForHint) SideButton("Hint", session::askForHint)
@@ -114,7 +120,7 @@ fun GameScreen(
 }
 
 @Composable
-private fun Header(table: TableState, onScoring: () -> Unit, onSettings: () -> Unit, onClose: () -> Unit) {
+private fun Header(table: TableState, onScoring: () -> Unit, onSettings: (() -> Unit)?, onClose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -124,7 +130,7 @@ private fun Header(table: TableState, onScoring: () -> Unit, onSettings: () -> U
         ScoreChip("You", "You deal", Seat.YOU, table, Modifier.weight(0.8f))
         ScoreChip("Computer", "Computer deals", Seat.COMPUTER, table, Modifier.weight(1.2f))
         BarIcon(R.drawable.ic_scoring, "Scoring chart", onScoring)
-        BarIcon(R.drawable.ic_settings, "Settings", onSettings)
+        if (onSettings != null) BarIcon(R.drawable.ic_settings, "Settings", onSettings)
     }
 }
 
@@ -209,7 +215,7 @@ private fun Instruction(text: String, hasCoach: Boolean) {
  * left out until the next move clears the advice away.
  */
 @Composable
-private fun PlayArea(table: TableState, hasCoach: Boolean, modifier: Modifier) {
+private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val isShort = maxHeight < 300.dp
         Column(Modifier.fillMaxSize()) {
@@ -225,7 +231,7 @@ private fun PlayArea(table: TableState, hasCoach: Boolean, modifier: Modifier) {
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
             Box(Modifier.verticalScroll(rememberScrollState())) {
                 // Two lines are set aside for the log, so that the table does not jump about.
-                Remarks(table, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
+                Remarks(table, opening, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
             }
         }
     }

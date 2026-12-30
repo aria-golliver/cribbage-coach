@@ -27,7 +27,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.cribbagecoach.LevelGame
 import app.cribbagecoach.R
+import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.lessons.Track
 import app.cribbagecoach.review.Round
@@ -42,6 +44,7 @@ fun LearnScreen(
     pastGames: Int,
     onLesson: (String) -> Unit,
     onGuidedGame: () -> Unit,
+    onEndgame: () -> Unit,
     onFive: () -> Unit,
     onMistakes: () -> Unit,
     onCountDrill: () -> Unit,
@@ -84,6 +87,15 @@ fun LearnScreen(
                     number = Lessons.all.indexOf(lesson) + 1,
                     isDone = lesson.id in finished,
                     onClick = { onLesson(lesson.id) },
+                )
+            }
+            item {
+                Entry(
+                    ENDGAME,
+                    "Close games to win at the real table.",
+                    number = Lessons.all.size + 1,
+                    isDone = finished.containsAll(Endgame.hands.map { it.id } + LevelGame.CLOSING),
+                    onClick = onEndgame,
                 )
             }
             item { SectionTitle("Practice") }

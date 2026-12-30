@@ -3,7 +3,7 @@
 Two-player cribbage for Android against a computer opponent, with a tutorial for learning the rules and
 then the strategy. It works offline and asks for no permissions.
 
-- **Lessons**: short interactive lessons on the rules, then on strategy.
+- **Lessons**: short interactive lessons on the rules, then on strategy, and close finishes to win at the table.
 - **A guided first game**: a real game that explains each stage as you reach it.
 - **Coach**: a cat who gives hints before a move and comments after it, in any game. When a move is costly the game
   waits, and you can take it back. Turn her off in Settings.

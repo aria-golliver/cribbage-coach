@@ -91,7 +91,7 @@ private fun Progress(done: Float) = LinearProgressIndicator(
 )
 
 @Composable
-fun LessonDoneScreen(lesson: Lesson, next: Lesson?, onNext: (String) -> Unit, onClose: () -> Unit) {
+fun LessonDoneScreen(lesson: Lesson, next: String, onNext: () -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(lesson.title, onClose)
         Progress(1f)
@@ -107,7 +107,7 @@ fun LessonDoneScreen(lesson: Lesson, next: Lesson?, onNext: (String) -> Unit, on
                 textAlign = TextAlign.Center,
             )
             TableText("You've finished \"${lesson.title}\".", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            if (next != null) MainButton("Next: ${next.title}", { onNext(next.id) }, Modifier.fillMaxWidth())
+            MainButton("Next: $next", onNext, Modifier.fillMaxWidth())
             SideButton("Back to all lessons", onClose, Modifier.fillMaxWidth())
         }
     }

@@ -1,0 +1,93 @@
+package app.cribbagecoach.review
+
+import app.cribbagecoach.coach.Choice
+import app.cribbagecoach.coach.Feedback
+import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.lessons.Drills
+import kotlinx.serialization.Serializable
+
+/** A position the player got wrong. It is learned once they get it right twice in a row, on different days. */
+@Serializable
+data class Mistake(
+    val question: Question,
+    /** The most it has cost to get this wrong, in terms of [Feedback.cost]. */
+    val cost: Double,
+    /** The day it comes up again. */
+    val dueOn: Long,
+    /** The day it was right for the first time, or null if it has not been since the player last got it wrong. */
+    val rightOn: Long? = null,
+)
+
+/**
+ * What the player practices from day to day: their own mistakes, and five questions each day. Days are numbers,
+ * counted from 1970 in the player's own calendar.
+ */
+@Serializable
+data class Practice(
+    /** The mistakes that are still to be learned, costliest first. */
+    val mistakes: List<Mistake> = emptyList(),
+    /** The five that were started last. If that was yesterday, they can still be finished. */
+    val five: Round? = null,
+) {
+    /** Today's five, or null if they have not been started. */
+    fun fiveOn(today: Long): Round? = five?.takeIf { it.day == today }
+
+    /**
+     * Puts today's five together, unless that has been done: first the player's own mistakes that are due, then
+     * new positions. Finding those takes a moment.
+     */
+    fun startFive(today: Long, drills: Drills): Practice {
+        if (fiveOn(today) != null) return this
+        val own = mistakes.filter { it.dueOn <= today }.take(FIVE).map { it.question }
+        val new = List(FIVE - own.size) { if (it % 2 == 0) drills.nextPlay() else drills.nextDiscard().view }
+        return copy(five = Round(today, own + new.map { Question(it) }))
+    }
+
+    /** All of the player's own mistakes, those that are due first. This round is for the caller to keep track of. */
+    fun ownMistakes(today: Long): Round {
+        val (due, resting) = mistakes.partition { it.dueOn <= today }
+        return Round(today, (due + resting.sortedBy { it.dueOn }).map { it.question })
+    }
+
+    /** Takes in the costly choices of a game, even those that were taken back. */
+    fun afterGame(choices: List<Choice>, today: Long): Practice =
+        choices.filter { it.feedback.verdict == Verdict.COSTLY }.fold(this) { practice, choice ->
+            practice.gotWrong(Question(choice.view, isFromGame = true), choice.feedback.cost, today)
+        }
+
+    /** Takes the answer to one of [ownMistakes]. */
+    fun answered(question: Question, feedback: Feedback, today: Long): Practice =
+        if (feedback.isRight) gotRight(question, today) else gotWrong(question, feedback.cost, today)
+
+    /** Takes the answer to the question that is up in the [five]. */
+    fun answeredInFive(question: Question, feedback: Feedback, today: Long): Practice =
+        answered(question, feedback, today).copy(five = five?.answered(question, feedback))
+
+    /** The player has only just been told what was better, so it does not come up again today. */
+    private fun gotWrong(question: Question, cost: Double, today: Long): Practice {
+        val (before, others) = mistakes.partition { it.question.view == question.view }
+        val mistake = Mistake(question, cost = maxOf(cost, before.maxOfOrNull { it.cost } ?: 0.0), dueOn = today + 1)
+        return copy(mistakes = (others + mistake).sortedByDescending { it.cost }.take(MISTAKES_KEPT))
+    }
+
+    private fun gotRight(question: Question, today: Long): Practice {
+        val after = mistakes.mapNotNull {
+            when {
+                it.question.view != question.view || it.rightOn == today -> it
+                it.rightOn == null -> it.copy(dueOn = today + REST_DAYS, rightOn = today)
+                else -> null
+            }
+        }
+        return copy(mistakes = after)
+    }
+
+    private companion object {
+        const val FIVE = 5
+
+        /** The costliest come up first, so at five a day any more than this would hardly ever be asked. */
+        const val MISTAKES_KEPT = 60
+
+        /** Long enough that getting it right again takes more than remembering the answer. */
+        const val REST_DAYS = 3
+    }
+}

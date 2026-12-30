@@ -221,6 +221,7 @@ private fun Count(step: CountStep, onSolved: () -> Unit) {
 private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
     var selected by remember { mutableStateOf(emptyList<Card>()) }
     var isDone by remember { mutableStateOf(false) }
+    step.board?.let { FigureView(it) }
     FeltText(
         if (step.isDealer) "You deal, so this is your crib." else "The computer deals, so this is their crib.",
         color = palette.onTableSoft,

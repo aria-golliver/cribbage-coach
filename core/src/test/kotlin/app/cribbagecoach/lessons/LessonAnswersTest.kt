@@ -1,10 +1,13 @@
 package app.cribbagecoach.lessons
 
 import app.cribbagecoach.ai.DiscardAnalyzer
+import app.cribbagecoach.ai.Odds
 import app.cribbagecoach.ai.PlayAnalyzer
+import app.cribbagecoach.ai.WinAnalyzer
 import app.cribbagecoach.rules.COUNT_LIMIT
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.ShowKind
 import kotlin.test.Test
@@ -64,14 +67,41 @@ class LessonAnswersTest {
 
     @Test
     fun `discard steps have one clear best answer`() {
+        stepsOfType<DiscardStep>().filter { it.step.scores == null }.forEach { placed ->
+            val (best, next) = DiscardAnalyzer.analyze(placed.step.hand, placed.step.isDealer)
+            assertEquals(best.toss.toSet(), placed.step.best, "$placed")
+            assertTrue(best.net - next.net >= CLEAR_MARGIN, "$placed leads by ${best.net - next.net}")
+        }
+    }
+
+    @Test
+    fun `discard steps say who deals and show the scores they give`() {
         stepsOfType<DiscardStep>().forEach { placed ->
             val step = placed.step
-            val (best, next) = DiscardAnalyzer.analyze(step.hand, step.isDealer)
-            assertEquals(best.toss.toSet(), step.best, "$placed")
-            assertTrue(best.net - next.net >= CLEAR_MARGIN, "$placed leads by ${best.net - next.net}")
             val dealer = if (step.isDealer) "You are the dealer" else "the computer is the dealer"
             assertTrue(step.text.contains(dealer, ignoreCase = true), "$placed does not say who deals")
+            assertEquals(step.scores, step.board?.let { PerSeat(it.you, it.computer) }, "$placed")
         }
+    }
+
+    @Test
+    fun `steps that give the scores want the choice that wins most games`() {
+        val tosses = stepsOfType<DiscardStep>().filter { it.step.scores != null }
+        tosses.forEach { assertWinsMost(it, setOf(it.step.best), WinAnalyzer.tosses(it.step.view())) }
+        val plays = stepsOfType<PlayStep>().filter { it.step.scores != null }
+        plays.forEach { placed ->
+            val answers = placed.step.answers.map { it.rank }.toSet()
+            assertWinsMost(placed, answers, WinAnalyzer.plays(placed.step.view()))
+        }
+        val checked = (tosses + plays).map { it.step.title }
+        assertEquals(listOf("A sure thing", "Guaranteed", "Bring it home"), checked)
+    }
+
+    private fun <T> assertWinsMost(placed: Placed<*>, answers: Set<T>, odds: Map<T, Odds>) {
+        val (right, wrong) = odds.entries.partition { it.key in answers }
+        assertEquals(answers, right.map { it.key }.toSet(), "$placed")
+        val margin = right.minOf { it.value.win } - wrong.maxOf { it.value.win }
+        assertTrue(margin >= CLEAR_MARGIN_IN_GAMES, "$placed leads by $margin")
     }
 
     @Test
@@ -145,5 +175,8 @@ class LessonAnswersTest {
     private companion object {
         /** Points on average. Anything closer than this is a matter of taste, not a right answer. */
         const val CLEAR_MARGIN = 0.5
+
+        /** A share of games. The coach calls it costly to give up this much. */
+        const val CLEAR_MARGIN_IN_GAMES = 0.05
     }
 }

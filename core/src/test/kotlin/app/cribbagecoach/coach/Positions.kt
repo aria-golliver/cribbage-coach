@@ -87,12 +87,15 @@ fun playPositions(count: Int, random: Random): Sequence<PlayerView> =
     playStates(count, random).map { it.viewFor(Seat.YOU) }
 
 /** Your turn to discard from [hand] at these scores. */
-fun tossAt(you: Int, computer: Int, hand: String, isDealer: Boolean = false) = PlayerView(
+fun tossAt(you: Int, computer: Int, hand: String, isDealer: Boolean = false): PlayerView =
+    tossAt(you, computer, cardsOf(hand), isDealer)
+
+fun tossAt(you: Int, computer: Int, hand: List<Card>, isDealer: Boolean = false) = PlayerView(
     seat = Seat.YOU,
     isDealer = isDealer,
     score = you,
     opponentScore = computer,
-    hand = cardsOf(hand),
+    hand = hand,
     tossed = emptyList(),
     starter = null,
     sequence = emptyList(),

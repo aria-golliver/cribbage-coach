@@ -4,8 +4,12 @@ import app.cribbagecoach.ai.ComputerPlayer
 import app.cribbagecoach.ai.CribAverages
 import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.ai.Level
+import app.cribbagecoach.ai.Stage
+import app.cribbagecoach.ai.WinAnalyzer
+import app.cribbagecoach.coach.tossAt
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
+import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.GameAction
 import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.GameState
@@ -248,19 +252,38 @@ class LessonClaimsTest {
         val runnerUp = others.single { it.keep.toSet() == setOfCards("AD 6H 7C 8D") }
         assertEquals(listOf(6, 7, 7), listOf(enough.single().pointsNow, runnerUp.pointsNow, runnerUp.worstHand))
 
-        val hand = (figureOf("A sure thing") as Figure.Cards).cards
-        val options = DiscardAnalyzer.analyze(hand, isDealer = false)
-        val sure = options.single { it.toss.toSet() == setOfCards("3C 3H") }
+        val step = stepTitled<DiscardStep>("A sure thing")
+        val options = DiscardAnalyzer.analyze(step.hand, step.isDealer)
+        val sure = options.single { it.toss.toSet() == step.best }
         val gamble = options.single { it.toss.toSet() == setOfCards("AS KH") }
-        assertEquals(listOf(6, 6, 12), listOf(sure.pointsNow, sure.worstHand, sure.bestHand))
-        assertEquals(listOf(4, 4, 20), listOf(gamble.pointsNow, gamble.worstHand, gamble.bestHand))
-        val expected = listOf("3-3-4-4" to gamble, "Ace-4-4-king" to sure)
-            .map { (name, option) -> "$name: ${option.pointsNow} now, ${option.bestHand} at best" }
-        assertEquals(expected, stepTitled<QuizStep>("A sure thing").options)
-        assertEquals(expected.last(), rightOption("A sure thing"))
-        startersOutside(hand).filter { it.rank.value == 10 }.forEach {
+        assertEquals(listOf(6, 20), listOf(sure.worstHand, gamble.bestHand))
+        startersOutside(step.hand).filter { it.rank.value == 10 }.forEach {
             assertEquals(4, HandScorer.points(gamble.keep, it), "$it")
         }
+        val beatenToIt = WinAnalyzer.tosses(step.view()).getValue(step.best).lost(Stage.PLAY)
+        assertTrue(beatenToIt < 0.01, "The computer gets home first in $beatenToIt of games")
+    }
+
+    @Test
+    fun `a dealer who counts second gets home in the play`() {
+        val random = Random(1)
+        repeat(20) {
+            val seat = tossAt(117, 116, FullDeck.shuffled(random).take(6), isDealer = true)
+            val odds = WinAnalyzer.tosses(seat).values.maxBy { it.win }
+            assertTrue(odds.won(Stage.PLAY) > odds.won(Stage.SECOND_COUNT) + odds.won(Stage.CRIB), "${seat.hand}")
+        }
+        assertEquals("In the play", rightOption("When you count second"))
+    }
+
+    @Test
+    fun `captions say what each player needs`() {
+        val boards = allSteps.mapNotNull { it.step.shownFigure as? Figure.Board }
+            .filter { it.caption.orEmpty().startsWith("You need") }
+        boards.forEach {
+            val needs = "You need ${GAME_POINTS - it.you}. The computer needs ${GAME_POINTS - it.computer}."
+            assertEquals(needs, it.caption)
+        }
+        assertEquals(3, boards.size)
     }
 
     @Test

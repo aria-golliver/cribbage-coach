@@ -57,6 +57,8 @@ data class CountStep(
 data class DiscardStep(
     override val title: String,
     override val text: String,
+    /** Shown when the answer depends on the scores. */
+    val board: Figure.Board? = null,
     val hand: List<Card>,
     val isDealer: Boolean,
     val best: Set<Card>,

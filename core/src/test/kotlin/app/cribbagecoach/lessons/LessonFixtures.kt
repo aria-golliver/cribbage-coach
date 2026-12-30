@@ -1,5 +1,7 @@
 package app.cribbagecoach.lessons
 
+import app.cribbagecoach.coach.tossAt
+import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.PlayedCard
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
@@ -21,6 +23,7 @@ internal val LessonStep.shownFigure: Figure?
     get() = when (this) {
         is ReadStep -> figure
         is QuizStep -> figure
+        is DiscardStep -> board
         else -> null
     }
 
@@ -44,11 +47,18 @@ private val Figure.copy: List<String>
         is Figure.Count -> emptyList()
     }
 
+/** What both players have, if the step says so. */
+internal val LessonStep.scores: PerSeat<Int>?
+    get() = Regex("""You have (\d+) points and the computer has (\d+)""").find(text)
+        ?.destructured?.let { (you, computer) -> PerSeat(you.toInt(), computer.toInt()) }
+
+internal fun DiscardStep.view(): PlayerView = tossAt(scores?.you ?: 0, scores?.computer ?: 0, hand, isDealer)
+
 internal fun PlayStep.view(): PlayerView = PlayerView(
     seat = Seat.YOU,
     isDealer = sequence.firstOrNull()?.seat == Seat.COMPUTER,
-    score = 0,
-    opponentScore = 0,
+    score = scores?.you ?: 0,
+    opponentScore = scores?.computer ?: 0,
     hand = hand,
     tossed = emptyList(),
     starter = null,

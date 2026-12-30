@@ -286,20 +286,23 @@ internal val playingToTheScore = Lesson(
                 ),
             ),
         ),
-        QuizStep(
+        DiscardStep(
             title = "A sure thing",
-            text = "You have 115 points, so you need 6. The computer is the dealer and you count first. Which four " +
-                "cards do you keep?",
-            figure = Figure.Cards(cardsOf("AS 3C 3H 4C 4D KH")),
-            options = listOf("3-3-4-4: 4 now, 20 at best", "Ace-4-4-king: 6 now, 12 at best"),
-            answer = 1,
-            explanation = "Ace-4-4-king is worth at least 6 whatever the starter is, and 6 wins the game. 3-3-4-4 " +
-                "could reach 20, but it stays at 4 if the starter is a ten-card, and ten-cards are common.",
+            text = "You have 115 points and the computer has 112. The computer is the dealer, so you count first. " +
+                "Which two cards do you give up?",
+            board = Figure.Board(you = 115, computer = 112, caption = "You need 6. The computer needs 9."),
+            hand = cardsOf("AS 3C 3H 4C 4D KH"),
+            isDealer = false,
+            best = setOfCards("3C 3H"),
+            explanation = "Ace-4-4-king is worth at least 6 whatever the starter is, and the computer will hardly " +
+                "ever peg 9 before you count it. 3-3-4-4 could reach 20, but it stays at 4 if the starter is a " +
+                "ten-card, and ten-cards are common.",
         ),
         DiscardStep(
             title = "Guaranteed",
-            text = "You have 113 points and need 8. The computer is the dealer, so you count first. Which two cards " +
-                "do you give up?",
+            text = "You have 113 points and the computer has 112. The computer is the dealer, so you count first. " +
+                "Which two cards do you give up this time?",
+            board = Figure.Board(you = 113, computer = 112, caption = "You need 8. The computer needs 9."),
             hand = cardsOf("AD 5S 6H 7C 8D KS"),
             isDealer = false,
             best = setOfCards("AD KS"),

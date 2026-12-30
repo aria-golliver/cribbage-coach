@@ -144,7 +144,9 @@ class GameSession(
     }
 
     fun dismissNote() {
-        if (_table.value.note == null) return
+        val note = _table.value.note ?: return
+        seenNotes = seenNotes + note.id
+        onMove(SavedGame(game, guided, seenNotes))
         _table.update { it.copy(note = null) }
         work = scope.launch { carryOn() }
     }
@@ -212,8 +214,6 @@ class GameSession(
     private fun showNote(): Boolean {
         val note = if (guided) Guide.noteFor(game) else null
         if (note == null || note.id in seenNotes) return false
-        seenNotes = seenNotes + note.id
-        onMove(SavedGame(game, guided, seenNotes))
         _table.update { it.copy(note = note, canChoose = false, canAskForHint = false, action = WAIT) }
         return true
     }

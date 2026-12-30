@@ -168,6 +168,23 @@ class GameSessionTest {
     }
 
     @Test
+    fun `an explanation that has not been read comes back after a restart`() = runTest {
+        var saved = SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true)
+        val session = session(saved, onMove = { saved = it })
+        val random = Random(2)
+        var explained = 0
+        while (session.table.value.scene != Scene.GAME_OVER) {
+            val note = session.table.value.note
+            if (note != null) {
+                assertEquals(note, session(saved).table.value.note)
+                explained++
+            }
+            takeTurn(session, random)
+        }
+        assertTrue(explained > 0, "Nothing was explained")
+    }
+
+    @Test
     fun `a guided game explains itself once and waits to be read`() = runTest {
         val seen = mutableListOf<String>()
         val session = session(SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true))

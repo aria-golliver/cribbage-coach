@@ -28,4 +28,5 @@ dependencies {
 tasks.test {
     useJUnit()
     maxHeapSize = "1g"
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
 }

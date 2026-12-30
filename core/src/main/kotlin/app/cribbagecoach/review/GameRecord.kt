@@ -35,4 +35,9 @@ data class GameRecord(
         get() = stood.filter { it.feedback.verdict == Verdict.COSTLY }
             .sortedByDescending { it.feedback.cost }
             .take(LOOK_AT_AGAIN)
+
+    /** What to practice on: every position with a costly choice, even one that was taken back. */
+    val mistakes: List<Question>
+        get() = choices.filter { it.feedback.verdict == Verdict.COSTLY }.map { Question(it.view, isFromGame = true) }
+            .distinct()
 }

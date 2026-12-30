@@ -45,6 +45,19 @@ class GameRecordTest {
     }
 
     @Test
+    fun `each position with a costly choice is there to practice on, once`() {
+        val choices = listOf(
+            choice(1, Verdict.COSTLY, cost = 0.02, takenBack = true),
+            choice(1, Verdict.COSTLY, cost = 0.03),
+            choice(2, Verdict.FINE),
+            choice(3, Verdict.COSTLY, cost = 0.04, takenBack = true),
+            choice(3, Verdict.BEST),
+        )
+        assertEquals(listOf(1, 3).map { Question(position(it), isFromGame = true) }, record(choices).mistakes)
+        assertEquals(emptyList(), record().mistakes)
+    }
+
+    @Test
     fun `a game can be without costly choices, or without any`() {
         val careful = record(listOf(choice(1, Verdict.BEST), choice(2, Verdict.FINE, cost = 0.01)))
         assertEquals(2, careful.stood.size)

@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Android only updates an app when both versions are signed with the same key, so releases need one that lasts.
+// The key and its password stay out of Git. This PC keeps them in local.properties, and GitHub in its secrets.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.reader().use(::load)
+}
+val signingStoreFile: String? =
+    localProperties.getProperty("signing.storeFile") ?: System.getenv("SIGNING_STORE_FILE")
+val signingStorePassword: String? =
+    localProperties.getProperty("signing.storePassword") ?: System.getenv("SIGNING_STORE_PASSWORD")
 
 android {
     namespace = "app.cribbagecoach"
@@ -13,9 +26,20 @@ android {
         applicationId = "app.cribbagecoach"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0"
+        versionCode = 9
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (signingStoreFile != null) {
+            create("release") {
+                storeFile = file(signingStoreFile)
+                storePassword = signingStorePassword
+                keyAlias = "cribbage-coach"
+                keyPassword = signingStorePassword
+            }
+        }
     }
 
     buildTypes {
@@ -23,9 +47,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Signed with the local debug key so it can be installed straight from a build.
-            // Use your own key before publishing it anywhere.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -59,4 +81,15 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+}
+
+if (signingStoreFile == null) {
+    tasks.matching { it.name == "assembleRelease" }.configureEach {
+        doLast {
+            logger.warn(
+                "This release is signed with the debug key of this computer, because no other key is set up. " +
+                    "It will not install over a release from anywhere else. See \"Signing\" in README.md.",
+            )
+        }
+    }
 }

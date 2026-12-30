@@ -27,9 +27,35 @@ Open this folder in Android Studio and press Run, or from a terminal with the An
 
 The last one erases the app's saved game and settings, so run it on an emulator, not on your phone.
 
-Release builds are signed with your local debug key so that they install without any setup. Android only
-updates an app when the key matches, so uninstall the supplied APK before installing your own build. Use
-your own key, and your own `applicationId`, before publishing anywhere.
+## Signing
+
+Android only updates an app when the new version is signed with the same key as the old one. Otherwise the old
+one has to be uninstalled first, and its games and progress go with it. So releases need one key that lasts,
+kept somewhere safe and out of Git.
+
+On your own computer, put these lines in `local.properties`, which Git ignores:
+
+```
+signing.storeFile=/path/to/cribbage-coach.jks
+signing.storePassword=...
+```
+
+To make a new key, choose a password and run:
+
+```
+keytool -genkeypair -keystore cribbage-coach.jks -storetype PKCS12 -alias cribbage-coach -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Cribbage Coach"
+```
+
+GitHub tests every push and builds the app, in `.github/workflows/build.yml`. To have it signed and kept with
+the run, add two secrets to the repository, under Settings, Secrets and variables, Actions:
+
+| Secret | What goes in it |
+| --- | --- |
+| `SIGNING_KEY` | The key file as base64 text: `base64 -w0 cribbage-coach.jks` |
+| `SIGNING_PASSWORD` | Its password |
+
+With no key set up, a release is signed with the debug key of the computer that builds it. That is fine for
+trying it out, but it will not update a copy from anywhere else.
 
 ## Code
 

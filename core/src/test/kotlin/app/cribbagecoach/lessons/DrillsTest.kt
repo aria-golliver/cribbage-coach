@@ -108,6 +108,15 @@ class DrillsTest {
     }
 
     @Test
+    fun `the cards you laid before a card to play were good ones too`() {
+        val verdicts = plays.flatMap { it.earlierTurns() }
+            .map { (view, card) -> Coach.study(view).feedback(listOf(card)).verdict }
+        val spread = "${verdicts.groupingBy { it }.eachCount()}"
+        assertTrue(verdicts.size >= 150 && Verdict.COSTLY !in verdicts, spread)
+        assertTrue(verdicts.count { it == Verdict.BEST } >= verdicts.size * 0.95, spread)
+    }
+
+    @Test
     fun `a card to play has one good answer and at least one bad one, and the coach agrees`() {
         plays.forEach { view ->
             val options = PlayAnalyzer.analyze(view)
@@ -141,7 +150,7 @@ class DrillsTest {
         val spread = "${leads.size} leads, ${answers.size} answers, ${afterGo.size} after a go, by cards in hand $sizes"
         assertTrue(leads.size >= 30 && answers.size >= 150 && afterGo.size >= 6, spread)
         assertEquals(setOf(2, 3, 4), sizes.keys)
-        assertTrue(sizes.values.all { it >= 30 }, spread)
+        assertTrue(sizes.values.all { it >= 45 }, spread)
         assertTrue(plays.count { it.isDealer } in 110..190)
         assertTrue(plays.toSet().size > 290)
     }
@@ -173,6 +182,27 @@ class DrillsTest {
         null -> !isDealer
         Seat.COMPUTER -> true
         Seat.YOU -> opponentSaidGo || opponentCards == 0
+    }
+
+    /** What you saw before each card that you have laid in this hand, and the card. Only the scores are later ones. */
+    private fun PlayerView.earlierTurns(): List<Pair<PlayerView, Card>> =
+        counts.flatMapIndexed { index, count ->
+            count.indices.filter { count[it].seat == Seat.YOU }
+                .map { turn -> goingBackTo(counts.take(index), count.take(turn)) to count[turn].card }
+        }
+
+    /** The same hand when these were all the cards on the table. */
+    private fun PlayerView.goingBackTo(finished: List<List<PlayedCard>>, sequence: List<PlayedCard>): PlayerView {
+        val laidSince = laid.drop(finished.flatten().size + sequence.size)
+        val (yours, theirs) = laidSince.partition { it.seat == Seat.YOU }
+        val cardsLeft = opponentCards + theirs.size
+        return copy(
+            hand = (hand + yours.map { it.card }).sortedWith(Card.ByRank),
+            sequence = sequence,
+            finished = finished,
+            opponentCards = cardsLeft,
+            opponentSaidGo = sequence.lastOrNull()?.seat == Seat.YOU && cardsLeft > 0,
+        )
     }
 
     /** What [seat] has scored in this hand so far, worked out from the cards on the table. */

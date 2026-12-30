@@ -11,6 +11,7 @@ import app.cribbagecoach.rules.GameAction
 import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
@@ -62,7 +63,8 @@ class Drills(private val random: Random = Random.Default) {
      */
     fun nextPlay(): PlayerView {
         val scoresMost = random.nextInt(5) == 0
-        return generateSequence { promisingTurns(scoresMost) }.flatten()
+        // Later turns go first, or there would be even fewer after the computer has said go.
+        return generateSequence { promisingTurns(scoresMost).asReversed() }.flatten()
             .first { hasOneGoodAnswer(it, PlayAnalyzer.analyze(it), scoresMost) }
     }
 
@@ -99,8 +101,8 @@ class Drills(private val random: Random = Random.Default) {
     }
 
     /**
-     * Plays a hand between two sensible players, and picks out your turns that look like a good question. Both
-     * only think [FEW_CARDS] of the other's cards ahead. That is nearly as good as all four, and much faster.
+     * Plays a hand between two sensible players, and picks out your turns that look like a good question. To be
+     * quick, they expect at most [MostCardsExpected] cards in the other's hand, even when there are more.
      */
     private fun promisingTurns(scoresMost: Boolean): List<PlayerView> = buildList {
         val engine = GameEngine(random)
@@ -110,7 +112,8 @@ class Drills(private val random: Random = Random.Default) {
             val action = if (turn.playable.isEmpty()) {
                 GameAction.SayGo(turn.seat)
             } else {
-                val options = PlayAnalyzer.analyze(turn.copy(opponentCards = minOf(turn.opponentCards, FEW_CARDS)))
+                val expected = minOf(turn.opponentCards, MostCardsExpected[turn.seat])
+                val options = PlayAnalyzer.analyze(turn.copy(opponentCards = expected))
                 if (turn.seat == Seat.YOU && hasOneGoodAnswer(turn, options, scoresMost)) add(turn)
                 GameAction.PlayCard(turn.seat, options.first().card)
             }
@@ -144,6 +147,10 @@ class Drills(private val random: Random = Random.Default) {
         /** How many points on average it is ahead of the worst card, which the coach then calls costly. */
         const val AT_STAKE = 1.3
 
-        const val FEW_CARDS = 2
+        /**
+         * You expect more cards than the computer does, because the question shows what you laid before. With two,
+         * the coach would find fault with that in one question out of ten.
+         */
+        val MostCardsExpected = PerSeat(you = 3, computer = 2)
     }
 }

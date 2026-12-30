@@ -41,8 +41,11 @@ internal class DiscardFacts(private val view: PlayerView, private val options: L
     private fun isWorthTheRisk(option: DiscardOption): Boolean =
         options.none { !CribPair(it.toss).isHelpful && it.net > option.net }
 
+    /** What becomes of the best hand once the starter is cut. */
+    fun outlook(best: DiscardOption): String = tempting(best) ?: prospect(best)
+
     /** Why not to keep the four cards that hold the most points before the starter is cut. */
-    fun tempting(best: DiscardOption): String? {
+    private fun tempting(best: DiscardOption): String? {
         val showy = options.maxBy { it.pointsNow }
         val extra = showy.pointsNow - best.pointsNow
         if (extra <= 0) return null

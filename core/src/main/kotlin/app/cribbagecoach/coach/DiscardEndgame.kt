@@ -32,7 +32,7 @@ internal class DiscardEndgame(
 
     /** Why [choice] is a good toss. [name] is what to call it. */
     fun explain(choice: DiscardOption, name: String, youKeep: String): List<String>? {
-        val race = ranking.temptation?.let { raceReasons(choice, name, it) }
+        val race = ranking.temptation?.let { raceReasons(choice, name, youKeep, it) }
         val settled = settled(view, choice.odds.win, chances.values.map { it.win }, "whatever you toss")
         return when {
             race != null -> race + listOfNotNull(facts.asGoodAs(best).takeIf { choice != best })
@@ -49,7 +49,12 @@ internal class DiscardEndgame(
         else facts.asGoodAs(best)
     }
 
-    private fun raceReasons(choice: DiscardOption, name: String, rival: DiscardOption): List<String>? {
+    private fun raceReasons(
+        choice: DiscardOption,
+        name: String,
+        youKeep: String,
+        rival: DiscardOption,
+    ): List<String>? {
         if (choice == rival || !ranking.isChange && !choice.odds.endsNow) return null
         val rivalName = "tossing ${rival.toss.named()}"
         if (isInTheHand(choice, rival)) {
@@ -58,9 +63,14 @@ internal class DiscardEndgame(
             else listOfNotNull(need, starters.inWords(choice, name).capitalized(), nothingElse(choice))
         }
         val race = race(choice, rival) ?: return null
-        // The usual reasons say more about a hand than its odds do.
-        return if (race.crux.isCount && ranking.isUsual(choice)) null
-        else listOf(race.situation(), race.contrast(name, rivalName).capitalized())
+        return when {
+            !race.crux.isCount || !ranking.isUsual(choice) ->
+                listOf(race.situation(), race.contrast(name, rivalName).capitalized())
+            // What a hand holds says more about it than its odds do. The computer's crib comes too late to matter.
+            race.crux.isYours ->
+                listOfNotNull(race.situation(), facts.held(youKeep, choice), facts.outlook(choice).takeIf { choice == best })
+            else -> null
+        }
     }
 
     private fun nothingElse(choice: DiscardOption): String? = "Nothing else you could keep gets there as often."

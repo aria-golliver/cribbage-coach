@@ -58,6 +58,16 @@ class EndgameTest {
     }
 
     @Test
+    fun `what you need comes first even when the usual toss is best`() {
+        assertHint(
+            tossAt(116, 117, "4D 4S 9D QC QD KH"), "9D KH",
+            "You need 5 and count first, and the computer needs 4, so this is probably your last count. " +
+                "You keep 4 points: a pair of 4s and a pair of queens. " +
+                "If the starter is an ace, this hand is worth 12 points.",
+        )
+    }
+
+    @Test
     fun `the play matters most when the computer can win in it`() {
         val view = tossAt(118, 119, "AS 4C 4D 5S 6D 6H")
         val danger = "The computer needs 2 and can win before any hand is counted, so choose for the play."

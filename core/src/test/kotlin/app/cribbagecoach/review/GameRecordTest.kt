@@ -1,0 +1,67 @@
+package app.cribbagecoach.review
+
+import app.cribbagecoach.ai.Level
+import app.cribbagecoach.coach.Choice
+import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.rules.PerSeat
+import app.cribbagecoach.rules.Seat
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+
+class GameRecordTest {
+
+    private fun record(choices: List<Choice> = emptyList(), scores: PerSeat<Int> = PerSeat(121, 98)) =
+        GameRecord(endedAt = 1_798_000_000_000, scores, Level.STANDARD, choices)
+
+    @Test
+    fun `whoever got to 121 won`() {
+        assertEquals(Seat.YOU, record(scores = PerSeat(121, 120)).winner)
+        assertEquals(Seat.COMPUTER, record(scores = PerSeat(60, 121)).winner)
+    }
+
+    @Test
+    fun `a move that was taken back only counts as that`() {
+        val choices = listOf(
+            choice(1, Verdict.COSTLY, cost = 0.3, takenBack = true),
+            choice(1, Verdict.BEST),
+            choice(2, Verdict.FINE),
+            choice(3, Verdict.COSTLY, cost = 0.1),
+            choice(4, Verdict.BEST),
+        )
+        val record = record(choices)
+        assertEquals(choices.drop(1), record.stood)
+        assertEquals(1, record.takenBack)
+        assertEquals(2, record.asGoodAsAny)
+        assertEquals(listOf(choices[3]), record.costliest)
+    }
+
+    @Test
+    fun `the three costliest choices are the ones to look at again`() {
+        val costs = listOf(0.02, 0.07, 0.01, 0.09, 0.04)
+        val record = record(costs.mapIndexed { number, cost -> choice(number, Verdict.COSTLY, cost) })
+        assertEquals(listOf(0.09, 0.07, 0.04), record.costliest.map { it.feedback.cost })
+    }
+
+    @Test
+    fun `a game can be without costly choices, or without any`() {
+        val careful = record(listOf(choice(1, Verdict.BEST), choice(2, Verdict.FINE, cost = 0.01)))
+        assertEquals(2, careful.stood.size)
+        assertEquals(emptyList(), careful.costliest)
+
+        val old = record()
+        assertEquals(listOf(0, 0, 0), listOf(old.stood.size, old.asGoodAsAny, old.takenBack))
+        assertEquals(emptyList(), old.costliest)
+    }
+
+    @Test
+    fun `a finished game can be stored and read back`() {
+        val record = record(randomGame(seed = 1))
+        assertTrue(record.choices.any { it.isDiscard } && record.choices.any { !it.isDiscard })
+        assertEquals(record, Json.decodeFromString<GameRecord>(Json.encodeToString(record)))
+
+        val withoutChoices = """{"endedAt":5,"scores":{"you":121,"computer":70},"level":"EASY"}"""
+        assertEquals(GameRecord(5, PerSeat(121, 70), Level.EASY), Json.decodeFromString<GameRecord>(withoutChoices))
+    }
+}

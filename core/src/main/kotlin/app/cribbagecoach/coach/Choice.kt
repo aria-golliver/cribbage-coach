@@ -15,7 +15,7 @@ data class Choice(
     val feedback: Feedback,
     /** Which hand of the game this was in, counting from 1. */
     val hand: Int,
-    /** The player asked for a hint first. */
+    /** The player had been told what to choose: they asked for a hint, or had just taken a move back. */
     val hinted: Boolean = false,
     /** The player took this move back and made another. */
     val takenBack: Boolean = false,

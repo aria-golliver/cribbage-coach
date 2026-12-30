@@ -1,0 +1,113 @@
+package app.cribbagecoach.session
+
+import app.cribbagecoach.coach.Study
+import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.rules.PlayerView
+import app.cribbagecoach.rules.Seat
+import app.cribbagecoach.rules.viewFor
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+
+/** The coach thinks each choice through while the player does, and may still be thinking after that. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ThinkingTest {
+
+    private fun coachWhoNeeds(time: Duration): suspend (PlayerView) -> Study = { view ->
+        delay(time)
+        LowCardCoach(view)
+    }
+
+    @Test
+    fun `the coach studies every choice once, from the moment it is offered`() = runTest {
+        for (coach in listOf(true, false)) {
+            val studied = mutableListOf<PlayerView>()
+            val sitting = Sitting(this, NewGame, Settings(coach = coach)) { view ->
+                studied += view
+                LowCardCoach(view)
+            }
+            RandomPlayer(sitting, Random(3)).playToTheEnd { table ->
+                sitting.settings = sitting.settings.copy(countOwnHands = !sitting.settings.countOwnHands)
+                if (table.canChoose) assertEquals(table.game.viewFor(Seat.YOU), studied.last())
+            }
+            assertEquals(studied.distinct(), studied)
+        }
+    }
+
+    @Test
+    fun `with the coach off, its thinking holds nothing up`() = runTest {
+        val quick = Sitting(this, NewGame, Settings(coach = false), study = coachWhoNeeds(Duration.ZERO))
+        val slow = Sitting(this, NewGame, Settings(coach = false), study = coachWhoNeeds(1.hours))
+        assertEquals(watch(quick), watch(slow))
+
+        assertFalse(slow.table.action.enabled, "A new game would replace this one before it is stored")
+        slow.settle()
+        assertTrue(slow.table.action.enabled)
+        assertEquals(quick.saves, slow.saves)
+    }
+
+    /** Plays a game with someone who tries something ten times a second, and returns what they see each time. */
+    private fun TestScope.watch(sitting: Sitting): List<TableState> {
+        val player = RandomPlayer(sitting, Random(7))
+        val seen = mutableListOf<TableState>()
+        while (sitting.table.scene != Scene.GAME_OVER) {
+            seen += sitting.table
+            player.takeTurn()
+            advanceTimeBy(100.milliseconds)
+        }
+        return seen
+    }
+
+    @Test
+    fun `a coach who is turned off while thinking says nothing`() = runTest {
+        val afterMove = Sitting(this, SavedGame(Hand.lead), study = coachWhoNeeds(5.seconds))
+        afterMove.choose("10C")
+        advanceTimeBy(1.seconds)
+        afterMove.settings = Settings(coach = false)
+        afterMove.settle()
+        assertNull(afterMove.table.feedback)
+        assertTrue(afterMove.table.canChoose)
+        assertEquals(Verdict.COSTLY, afterMove.choices.single().feedback.verdict)
+
+        val afterAsking = Sitting(this, SavedGame(Hand.lead), study = coachWhoNeeds(5.seconds))
+        afterAsking.session.askForHint()
+        advanceTimeBy(1.seconds)
+        afterAsking.settings = Settings(coach = false)
+        afterAsking.settle()
+        assertNull(afterAsking.table.hint)
+        afterAsking.settings = Settings(coach = true)
+        assertNotNull(afterAsking.table.hint, "The player did ask for it")
+    }
+
+    @Test
+    fun `a game closed while the coach is thinking comes back as it was before the move`() = runTest {
+        for (dispatcher in listOf(StandardTestDispatcher(testScheduler), UnconfinedTestDispatcher(testScheduler))) {
+            val start = SavedGame(Hand.lead)
+            val sitting =
+                Sitting(this, start, Settings(coach = false), dispatcher = dispatcher, study = coachWhoNeeds(1.hours))
+            sitting.choose("10C")
+            advanceTimeBy(1.minutes)
+            assertTrue(sitting.table.canChoose, "The computer has answered")
+
+            sitting.close()
+            sitting.settle()
+            assertEquals(listOf(start), sitting.saves)
+        }
+    }
+}

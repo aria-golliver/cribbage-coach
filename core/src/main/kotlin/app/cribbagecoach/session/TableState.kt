@@ -31,7 +31,7 @@ data class SavedGame(
     val game: GameState,
     /** A first game, with each stage explained as it comes up. */
     val guided: Boolean = false,
-    /** Ids of the explanations already shown. */
+    /** Ids of the explanations the player has read. */
     val seenNotes: Set<String> = emptySet(),
     /** Every choice the player has made so far, oldest first. */
     val choices: List<Choice> = emptyList(),
@@ -55,7 +55,7 @@ data class TableAction(val label: String, val enabled: Boolean = true)
 data class TableState(
     val game: GameState,
     val guided: Boolean = false,
-    /** Lags behind [game] for a moment when a finished count or hand is left on the table. */
+    /** Lags behind [game] while a finished count or hand is left on the table. */
     val scene: Scene = Scene.CUT_FOR_DEAL,
     /** The cards face up in the current count, oldest first. */
     val laid: List<PlayedCard> = emptyList(),

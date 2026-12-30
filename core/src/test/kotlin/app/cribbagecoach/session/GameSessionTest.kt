@@ -94,7 +94,7 @@ class GameSessionTest {
 
     @Test
     fun `taps are ignored while the computer is playing`() = runTest {
-        val session = session(dealt(Seat.YOU))
+        val session = session(dealt(Seat.YOU), Settings(coach = false))
         session.table.value.game.hands.you.take(2).forEach(session::tap)
         session.act()
         advanceTimeBy(10)

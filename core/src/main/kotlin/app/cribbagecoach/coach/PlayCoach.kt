@@ -50,8 +50,11 @@ internal class PlayCoach(private val view: PlayerView) : Study {
         if (yours.pointsNow > 0) "Good play, ${points(yours.pointsNow)}" else "Good play"
 
     private fun explain(outlook: CardOutlook): String {
-        endgame?.explain(outlook)?.let { return brief(it) }
+        val usualReasons = usualReasons(outlook)
+        return brief(endgame?.explain(outlook, usualReasons) ?: usualReasons)
+    }
 
+    private fun usualReasons(outlook: CardOutlook): List<String> {
         val reasons = listOfNotNull(noChoice(), facts.scoring(outlook)) + when {
             outlook.winsGame -> listOf("That takes you to $GAME_POINTS and wins the game.")
             !hasChoice -> listOfNotNull(facts.followOn(outlook), facts.pairTrap(outlook))
@@ -59,7 +62,7 @@ internal class PlayCoach(private val view: PlayerView) : Study {
             outlook.isAlone -> soloReasons(outlook)
             else -> openReasons(outlook)
         }
-        return brief(reasons.ifEmpty { listOf(overall(outlook)) })
+        return reasons.ifEmpty { listOf(overall(outlook)) }
     }
 
     private fun noChoice(): String? = when {
@@ -118,7 +121,8 @@ internal class PlayCoach(private val view: PlayerView) : Study {
 
     /** A play that breaks the usual advice about 5 and 21 but costs next to nothing with these cards. */
     private fun isRiskyButEven(outlook: CardOutlook): Boolean =
-        outlook.invitesTenCard && outlook.pointsNow == 0 && outlook.card.rank != best.card.rank && !best.invitesTenCard
+        outlook.invitesTenCard && outlook.pointsNow == 0 && outlook.fatalReplies.isEmpty() &&
+            outlook.card.rank != best.card.rank && !best.invitesTenCard
 
     /** For when the averages allow a card and none of the usual reasons apply. */
     private fun overall(outlook: CardOutlook): String = when {

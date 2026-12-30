@@ -70,7 +70,9 @@ internal class DiscardFacts(private val view: PlayerView, private val options: L
         return "If the starter is ${oneOf(ranks.keys)}, this hand is worth $worth."
     }
 
-    fun asGoodAs(best: DiscardOption): String = "Tossing ${best.toss.named()} would do about as well."
+    /** For after a [choice] that is as good as the [best] one, or close enough. */
+    fun nextTo(best: DiscardOption, choice: DiscardOption): String =
+        nextToBest("Tossing ${best.toss.named()}", best.net - choice.net)
 }
 
 /** Two cards on their way to a crib, and what they could do together there. */

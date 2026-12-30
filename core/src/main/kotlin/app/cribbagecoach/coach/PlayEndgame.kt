@@ -2,96 +2,85 @@ package app.cribbagecoach.coach
 
 import app.cribbagecoach.ai.Odds
 import app.cribbagecoach.ai.WinAnalyzer
+import app.cribbagecoach.ai.laidBy
+import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
 
-/**
- * Chooses and explains a card near the end of a game, given the one that is [usual] because it is
- * best on average. An explanation is null when the usual reasons serve.
- */
+/** Chooses and explains a card near the end of a game, given the one that is [usual] because it is best on average. */
 internal class PlayEndgame(
     private val view: PlayerView,
-    private val outlooks: List<CardOutlook>,
+    outlooks: List<CardOutlook>,
     private val facts: PlayFacts,
     private val usual: CardOutlook,
 ) {
     private val chances = WinAnalyzer.plays(view)
-    private val ranking = Ranking(outlooks, usual, { it.net }, { it.odds })
-    val best: CardOutlook = ranking.best
+    val best: CardOutlook = bestOf(outlooks, usual) { it.odds.win }
+    private val situation = Situation(
+        view, best.odds, chances.values,
+        hand = HandScorer.points(view.hand + view.laidBy(view.seat), view.starter),
+    )
 
     private val CardOutlook.odds: Odds get() = chances.getValue(card.rank)
 
-    fun cost(yours: CardOutlook): Double = ranking.cost(yours)
+    /** How many games [yours] gives up, as a share of all games. */
+    fun cost(yours: CardOutlook): Double = best.odds.win - yours.odds.win
 
-    /** Why [outlook] is a good card to play. */
-    fun explain(outlook: CardOutlook): List<String>? {
-        val race = ranking.temptation?.let { raceReasons(outlook, it) }
-        val settled = settled(view, outlook.odds.win, chances.values.map { it.win }, "whatever you play")
-        val points = best.net - outlook.net
-        val reasons = when {
-            outlook.winsGame -> return null
-            race != null -> race
-            ranking.isUsual(outlook) -> return null
-            settled != null -> listOf(settled)
-            points > TOO_CLOSE_TO_MATTER -> listOf(hardlyMoreGames("${best.card}", points))
-            else -> asGood(outlook)?.let(::listOf) ?: overUsual()
+    /** Why [outlook] is a good card to play, given the [usualReasons] for it. */
+    fun explain(outlook: CardOutlook, usualReasons: List<String>): List<String> {
+        val scoring = facts.scoring(outlook)
+        return when {
+            outlook.winsGame -> usualReasons
+            best != usual && outlook.card.rank == best.card.rank -> overUsual()
+            usual.net - outlook.net > TOO_CLOSE_TO_MATTER ->
+                listOfNotNull(situation.opening, scoring, nextToBest("${best.card}", best.net - outlook.net))
+            situation.opening == null -> usualReasons
+            else -> {
+                val toScore = wayToScore(outlook).takeIf { situation.isForPegging && !situation.isSettled }
+                (listOfNotNull(situation.opening, scoring, toScore) + usualReasons).distinct()
+            }
         }
-        return listOfNotNull(facts.scoring(outlook)) + reasons
     }
 
-    private fun raceReasons(outlook: CardOutlook, rival: CardOutlook): List<String>? {
-        if (outlook.card.rank == rival.card.rank || !ranking.isChange && !outlook.odds.endsNow) return null
-        val race = race(outlook, rival) ?: return null
-        val contrast = race.contrast("${outlook.card}", "${rival.card}")
-        val last = asGood(outlook) ?: reasonFor(outlook, race.crux)
-        return if (ranking.isChange) listOfNotNull(race.situation(), contrast, last)
-        else listOf(race.situation(), last ?: contrast)
-    }
-
-    private fun asGood(outlook: CardOutlook): String? = when {
-        outlook.card.rank == best.card.rank -> null
-        outlooks.all { verdictOnGames(cost(it)) == Verdict.BEST } -> "There is little to choose between your cards here."
-        else -> "${best.card} would do about as well."
-    }
+    /** What speaks for a card when your own points matter more than anything the computer does. */
+    private fun wayToScore(outlook: CardOutlook): String? = listOf(
+        facts::followOn, facts::pairTrap, facts::answerToTenCard, facts::readyForGo,
+        facts::highCount, facts::answerToThreat, facts::savedLowCards,
+    ).firstNotNullOfOrNull { it(outlook) }
 
     private fun overUsual(): List<String> {
-        val reason = facts.trap(best) ?: PlayComparison(facts, best, usual).benefit()
+        val crux = situation.cruxAgainst(usual.odds)
+        val comparison = PlayComparison(facts, best, usual)
+        val reason = comparison.gameAtStake() ?: facts.scoring(best) ?: facts.trap(best)
+            ?: comparison.benefit(isToScore = crux?.isYours == true) ?: comparison.wasted()
         val inGames = gamesGained("${best.card}", "${usual.card}", cost(usual))
-        return reason?.let { listOf(it, inGames) }
-            ?: forTheNextHand(view, "${best.card}", best.odds, usual.odds, than = " than ${usual.card} would")
-            ?: listOf(NO_SIMPLE_RULE, inGames)
+        return when {
+            situation.isSettled -> listOfNotNull(situation.inWords(), reason)
+            crux != null -> listOfNotNull(situation.inWords(crux), reason, contrast(crux, usual))
+            reason != null -> listOfNotNull(situation.opening, reason, inGames)
+            else -> situation.nextHand("${best.card}", usual.odds, than = " than ${usual.card} would")
+                ?: listOf(situation.inWords(), NO_SIMPLE_RULE, inGames)
+        }
     }
 
-    /** Why [yours] is not as good as the best card. */
+    /** Why [yours] is not as good as the best card. Null when the usual reasons serve. */
     fun correct(yours: CardOutlook): List<String>? {
-        val race = race(best, yours)
+        val crux = situation.cruxAgainst(yours.odds)
         val comparison = PlayComparison(facts, best, yours)
-        val isWorthMore = best.net - yours.net > TOO_CLOSE_TO_MATTER
-        val isFatal = yours.fatalReplies.isNotEmpty() && best.fatalReplies.isEmpty()
+        val gameAtStake = comparison.gameAtStake()
         return when {
-            isWorthMore && (race == null || !best.odds.endsNow) -> null
-            race == null -> comparison.reasons().take(1).ifEmpty {
-                forTheNextHand(view, "${best.card}", best.odds, yours.odds) ?: listOf(NO_SIMPLE_RULE)
+            situation.isSettled -> listOf(situation.inWords())
+            gameAtStake != null -> listOf(situation.inWords(), gameAtStake)
+            best.net - yours.net > TOO_CLOSE_TO_MATTER && situation.opening == null -> null
+            crux != null -> {
+                val reason = if (crux.isYours) comparison.reasonToScore() else comparison.problem()
+                listOf(situation.inWords(crux), reason ?: contrast(crux, yours))
             }
-            isFatal && !race.crux.isYours -> listOfNotNull(facts.gameAtStake(yours), facts.nothingFatal(best))
-            else -> {
-                val reason = if (race.crux.isYours) comparison.reasonToScore() else comparison.problem()
-                listOf(race.situation(), reason ?: race.advantage("${best.card}"))
+            else -> listOfNotNull(situation.opening) + comparison.reasons().take(1).ifEmpty {
+                situation.nextHand("${best.card}", yours.odds) ?: listOf(NO_SIMPLE_RULE)
             }
         }
     }
 
-    private fun race(choice: CardOutlook, rival: CardOutlook): Race? =
-        raceBetween(view, choice.odds, rival.odds, hasEnough = !view.isDealer && view.handTotal() >= view.need)
-
-    /** What a card does for the side of the race that matters. */
-    private fun reasonFor(outlook: CardOutlook, crux: Crux): String? {
-        val toScore = listOf(
-            facts::followOn, facts::highCount, facts::readyForGo, facts::pairTrap,
-            facts::answerToTenCard, facts::answerToThreat, facts::savedLowCards,
-        )
-        val toHoldBack = listOf(
-            facts::nothingFatal, facts::trap, facts::safeLead, facts::fewThreats, facts::avoidedCount, facts::highCount,
-        )
-        return (if (crux.isYours) toScore else toHoldBack).firstNotNullOfOrNull { it(outlook) }
-    }
+    private fun contrast(crux: Crux, rival: CardOutlook): String =
+        crux.contrast("${best.card}", best.odds, "${rival.card}", rival.odds)
 }

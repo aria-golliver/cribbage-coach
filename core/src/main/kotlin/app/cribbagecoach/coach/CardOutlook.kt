@@ -70,8 +70,8 @@ internal class CardOutlook(view: PlayerView, option: PlayOption, private val hid
     /** What the computer's [reply] would peg. */
     fun pegsFor(reply: Rank): List<PegItem> = pegsAfter(Card(reply, card.suit))
 
-    /** Every reply the computer might make, with the card that would score most in return. */
-    fun answers(): List<Answer> = replies.keys.mapNotNull { rank ->
+    /** Every reply the computer might make without winning, with the card that would score most in return. */
+    fun answers(): List<Answer> = (replies.keys - fatalReplies).mapNotNull { rank ->
         val reply = Card(rank, card.suit)
         rest.filter { count + rank.value + it.rank.value <= COUNT_LIMIT }
             .map { Answer(rank, it, pegsAfter(reply, it)) }

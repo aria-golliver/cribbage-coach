@@ -164,7 +164,8 @@ class PlayClaimsTest {
         spoken.claim("($CARD) is a safe lead") { (named) ->
             val lead = cardsIn(named).single()
             // It is no reason to prefer this card if the one played was just as safe.
-            view.sequence.isEmpty() && lead.rank.value <= 4 && (lead == card || card.rank.value > 4)
+            view.sequence.isEmpty() && lead.rank.value <= 4 && winners(lead).isEmpty() &&
+                (lead == card || card.rank.value > 4 || winners(card).isNotEmpty())
         }
         spoken.claim(
             "($CARD) (?:would leave|leaves) the count at (5|21), (?:where|and then) any 10, J, Q or K makes (15|31)",
@@ -224,18 +225,17 @@ class PlayClaimsTest {
             isReply(cardsIn(named).single(), rank, worth, reason)
         }
 
-        spoken.claim("The computer needs (\\d+) points? to win") { (needed) ->
-            needed.toInt() == GAME_POINTS - view.opponentScore && view.playable.any { winners(it).isNotEmpty() }
-        }
-        spoken.claim("to win, and nothing it could play on ($CARD)") { (named) ->
-            winners(cardsIn(named).single()).isEmpty()
-        }
-        spoken.claim("Nothing it could play on ($CARD) is enough") { (named) ->
+        spoken.claim("Nothing the computer could play on ($CARD) would win it the game") { (named) ->
             winners(cardsIn(named).single()).isEmpty() && view.playable.any { winners(it).isNotEmpty() }
         }
-        spoken.claim("to win, and many cards on ($CARD)") { (named) -> winners(cardsIn(named).single()).size > 4 }
-        spoken.claim("to win, and (an? [^.]*|any [^.]*) on ($CARD)") { (ranks, named) ->
+        spoken.claim("Many cards on ($CARD) could win the game for") { (named) ->
+            winners(cardsIn(named).single()).size > 4
+        }
+        spoken.claim("A(ny? [^.]*| [^.]*) on ($CARD) could win the game for") { (ranks, named) ->
             winners(cardsIn(named).single()) == ranksIn(ranks)
+        }
+        spoken.claim("could win the game for the computer, and nothing on ($CARD) could") { (named) ->
+            winners(cardsIn(named).single()).isEmpty()
         }
 
         spoken.claim(
@@ -261,7 +261,8 @@ class PlayClaimsTest {
             ranksIn(ranks).all { rank ->
                 val reply = Card(rank, Suit.CLUBS)
                 val answer = cardsIn(mine).single()
-                countOn(subject(named), reply, answer) <= COUNT_LIMIT &&
+                view.opponentScore + points(subject(named), reply) < GAME_POINTS &&
+                    countOn(subject(named), reply, answer) <= COUNT_LIMIT &&
                     points(subject(named), reply, answer).let { if (worth == null) it >= 2 else it == worth }
             }
         }
@@ -270,7 +271,7 @@ class PlayClaimsTest {
         ) { (named, rank, worth) ->
             val laid = cardsIn(named).single()
             ranksIn(rank).single() == laid.rank && view.hand.count { it.rank == laid.rank } > 1 &&
-                points(laid, laid, laid) == worth.toInt() && laid.rank in replies(laid)
+                points(laid, laid, laid) == worth.toInt() && laid.rank in replies(laid) && laid.rank !in winners(laid)
         }
         spoken.claim(
             "$AFTER(?:[Ii]f|[Tt]he count becomes) [^.]* say go, (?:and )?your ($CARD) ([^.]*)\\.",
@@ -291,7 +292,7 @@ class PlayClaimsTest {
         }
         spoken.claim("($CARD) would do about as well") { (named) -> late!!.isNoBetter(named) }
         spoken.claim(
-            "($CARD) is worth about (\\d+|half a) points? more on average, but wins hardly any more games",
+            "($CARD) is worth about (\\d+|half a) points? more on average, but at this score that hardly matters",
         ) { (named, points) ->
             val gain = net(cardsIn(named).single()) - net(card)
             abs(gain - (points.toDoubleOrNull() ?: 0.5)) <= 0.5 && late!!.isNoBetter(named)
@@ -307,7 +308,9 @@ class PlayClaimsTest {
             cardsIn(named).all { it in view.hand - card && it.rank.value <= 4 }
         }
         spoken.claim("Small cards like ($CARD) are worth saving") { (named) ->
-            cardsIn(named).single() == card && card.rank.value <= 4
+            // The better card leaves it in hand, and yours is the one if that is another.
+            val isBest = (better - card).isEmpty()
+            cardsIn(named).single().let { it.rank.value <= 4 && if (isBest) it in view.hand - card else it == card }
         }
         late?.let { spoken.claimRace(it, leastCount = HandScorer.points(view.fourKept(), view.starter)) }
         spoken.assertAllChecked()

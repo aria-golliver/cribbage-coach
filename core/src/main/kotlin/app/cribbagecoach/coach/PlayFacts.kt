@@ -1,7 +1,7 @@
 package app.cribbagecoach.coach
 
 import app.cribbagecoach.rules.COUNT_LIMIT
-import app.cribbagecoach.rules.GAME_POINTS
+import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PegItem
 import app.cribbagecoach.rules.PegKind
 import app.cribbagecoach.rules.PlayerView
@@ -18,6 +18,9 @@ private const val SMALL_ROOM = 5
 
 /** The most cards to list by name in one sentence. */
 private const val SHORT_LIST = 4
+
+internal fun worthSaving(card: Card): String =
+    "Small cards like $card are worth saving for when nothing else fits under 31."
 
 /** Things worth telling a learner about a card they could lay. Each is null unless it is true of the position. */
 internal class PlayFacts(private val view: PlayerView, private val all: List<CardOutlook>) {
@@ -55,24 +58,19 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
 
     /** For the end of the game, when the computer is close enough to win with its next card. */
     fun gameAtStake(outlook: CardOutlook): String? {
-        if (all.all { it.fatalReplies.isEmpty() }) return null
         val replies = outlook.fatalReplies
-        val chance = when {
-            replies.isEmpty() -> "nothing it could play on ${outlook.card} is enough"
-            replies.size > SHORT_LIST -> "many cards on ${outlook.card} could be enough"
-            else -> "${oneOf(replies)} on ${outlook.card} could be enough"
+        return when {
+            all.all { it.fatalReplies.isEmpty() } -> null
+            replies.isEmpty() -> "Nothing the computer could play on ${outlook.card} would win it the game."
+            replies.size > SHORT_LIST -> "Many cards on ${outlook.card} could win the game for the computer."
+            else -> "${oneOf(replies)} on ${outlook.card} could win the game for the computer.".capitalized()
         }
-        return "The computer needs ${points(GAME_POINTS - view.opponentScore)} to win, and $chance."
     }
-
-    /** That no reply to this card would do that, when some reply to another card would. */
-    fun nothingFatal(outlook: CardOutlook): String? =
-        "Nothing it could play on ${outlook.card} is enough."
-            .takeIf { outlook.fatalReplies.isEmpty() && all.any { it.fatalReplies.isNotEmpty() } }
 
     fun safeLead(outlook: CardOutlook): String? =
         "${outlook.card} is a safe lead: the computer cannot make 15 on a 4 or lower."
             .takeIf { view.sequence.isEmpty() && !outlook.isAlone && outlook.count <= LOW_CARD }
+            ?.takeIf { outlook.fatalReplies.isEmpty() }
 
     /** Leading from a pair: if the computer matches the card, the other one makes three in a row. */
     fun pairTrap(outlook: CardOutlook): String? {
@@ -86,8 +84,9 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         val tens = outlook.answers().filter { it.reply.isTenCard }
         val card = tens.map { it.card }.distinct().singleOrNull() ?: return null
         val total = outlook.count + 10 + card.rank.value
-        return if (total != 15 && total != COUNT_LIMIT) null
-        else "If the computer plays a 10, J, Q or K, your $card makes $total."
+        return "If the computer plays a 10, J, Q or K, your $card makes $total."
+            .takeIf { total == 15 || total == COUNT_LIMIT }
+            ?.takeIf { outlook.fatalReplies.none { it.isTenCard } }
     }
 
     fun answerToThreat(outlook: CardOutlook): String? {
@@ -193,8 +192,7 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         outlook.finisher?.let { "your $it ${outlook.pegsAfter(it).asDeed()}" }
 
     fun wastedLowCard(outlook: CardOutlook): String? =
-        "Small cards like ${outlook.card} are worth saving for when nothing else fits under 31."
-            .takeIf { outlook.card.rank.value <= LOW_CARD && outlook.pointsNow == 0 }
+        worthSaving(outlook.card).takeIf { outlook.card.rank.value <= LOW_CARD && outlook.pointsNow == 0 }
 
     fun savedLowCards(outlook: CardOutlook): String? {
         val low = view.playable.filter { it.rank.value <= LOW_CARD }

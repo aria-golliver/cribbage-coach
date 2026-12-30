@@ -81,7 +81,10 @@ class DiscardClaimsTest {
         spoken.claim("computer's crib") { !view.isDealer }
 
         spoken.claim("You (?:keep|kept) (\\d+) point") { (points) -> held(keep) == points.toInt() }
-        spoken.claim("(?:keep|kept) [^.]*score nothing yet") { held(keep) == 0 }
+        spoken.claim("(?:keep|kept) ($CARDS), which score nothing yet") { (cards) ->
+            cardsIn(cards).toSet() == keep.toSet() && held(keep) == 0
+        }
+        spoken.claim("That is enough") { held(keep) >= GAME_POINTS - view.score }
         spoken.claim("Nothing in these six cards scores yet") {
             view.hand.none { a -> view.hand.any { b -> a != b && held(view.hand - setOf(a, b)) > 0 } }
         }
@@ -132,7 +135,8 @@ class DiscardClaimsTest {
             late?.isNoBetter(cards) ?: (option(cards).net - chosen.net <= 0.4)
         }
         spoken.claim(
-            "ossing ($CARDS) is worth about (\\d+|half a) points? more on average, but wins hardly any more games",
+            "ossing ($CARDS) is worth about (\\d+|half a) points? more on average, " +
+                "but at this score that hardly matters",
         ) { (cards, points) ->
             abs(option(cards).net - chosen.net - (points.toDoubleOrNull() ?: 0.5)) <= 0.5 && late!!.isNoBetter(cards)
         }
@@ -151,6 +155,10 @@ class DiscardClaimsTest {
         }
         spoken.claim("($CARD) will also be easy to play later") { (card) ->
             cardsIn(card).single().let { it in keep && it.rank.value <= 4 }
+        }
+        spoken.claim("Small cards like ($CARD) are worth saving") { (card) ->
+            // The better toss keeps it, and yours gave it away if that is another one.
+            cardsIn(card).single().let { it.rank.value <= 4 && it !in better && (it in keep || better.isNotEmpty()) }
         }
 
         /** How many starters bring the four cards kept to 121. */

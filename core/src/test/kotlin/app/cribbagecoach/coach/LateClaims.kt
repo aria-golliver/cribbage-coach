@@ -10,8 +10,8 @@ import kotlin.math.abs
 const val CHOICE = "(?:(?:[Tt]his|[Yy]our) toss|[Tt]ossing $CARDS|$CARD)"
 
 /** What a choice does in some share of all games. */
-private const val DEED = "lets it win (?:that way|first)|gets you (?:there|\\d+ from the play and your hand)"
-private const val OFTEN = "about \\d+(?: times in 100)?|nearly always|hardly ever"
+private const val DEED = "(?:nearly always |hardly ever )?" +
+    "(?:gets you there|lets the computer win (?:in the play|before you count))(?: about \\d+ times in 100)?"
 
 /** From here on, the coach goes by the chance of winning. */
 val PlayerView.isLateInTheGame: Boolean get() = maxOf(score, opponentScore) >= 100
@@ -27,14 +27,17 @@ class LateChoice(
     fun odds(choice: String): Odds = if (cardsIn(choice).isEmpty()) yours else named(choice)
 
     /** How often [choice] does what the words say. */
-    fun share(deed: String, choice: String = ""): Double = odds(choice).run {
+    fun share(deed: String, choice: String): Double = odds(choice).run {
         when {
-            "that way" in deed -> lost(Stage.PLAY)
-            "win first" in deed -> lost(Stage.PLAY) + lost(Stage.FIRST_COUNT)
+            "in the play" in deed -> lost(Stage.PLAY)
+            "before you count" in deed -> lost(Stage.PLAY) + if (view.isDealer) lost(Stage.FIRST_COUNT) else 0.0
             view.isDealer -> won(Stage.PLAY)
             else -> won(Stage.PLAY) + won(Stage.FIRST_COUNT)
         }
     }
+
+    /** The choices that win about as many games as any. The coach may suggest each of them. */
+    val leaders: List<Odds> = all.filter { odds -> odds.win >= all.maxOf { it.win } - 0.01 }
 
     /** Whether [choice] would win hardly any more games than the one that the text is about. */
     fun isNoBetter(choice: String): Boolean = named(choice).win - yours.win <= 0.015
@@ -42,17 +45,13 @@ class LateChoice(
 
 /** Checks what is said about the race to 121. [leastCount] is the least that your own hand can count. */
 fun Spoken.claimRace(choice: LateChoice, leastCount: Int) {
-    claimNeeds(choice.view, leastCount)
+    claimNeeds(choice, leastCount)
     claimShares(choice)
     claimPoints(choice)
     val (yours, best) = choice.yours to choice.best
 
-    claim("computer can only beat you in the play") { abs(yours.win + yours.lost(Stage.PLAY) - 1) < 1e-9 }
-    claim("can win before any hand is counted, so") { choice.all.any { it.lost(Stage.PLAY) > 0 } }
-    claim("this is probably your last count") { yours.won(Stage.LATER) + yours.lost(Stage.LATER) < 0.5 }
-    claim("so (you|it) nearly always wins? from here(, whatever you (?:toss|play))?") { (winner, whatever) ->
-        (if (whatever.isEmpty()) listOf(yours) else choice.all)
-            .all { isShare("nearly always", if (winner == "you") it.win else 1 - it.win) }
+    claim("so (you|it) nearly always wins? from here, whatever you (?:toss|play)") { (winner) ->
+        choice.all.all { isShare("nearly always", if (winner == "you") it.win else 1 - it.win) }
     }
 
     claim("($CHOICE) wins (?:about )?(\\d+|a few) more games in 100 than ($CHOICE)") { (better, games, rival) ->
@@ -66,43 +65,57 @@ fun Spoken.claimRace(choice: LateChoice, leastCount: Int) {
     claim("There is no simple rule for this one\\.") { true }
 }
 
-/** What each side needs, and who counts first. */
-private fun Spoken.claimNeeds(view: PlayerView, leastCount: Int) {
-    val need = GAME_POINTS - view.score
+/** What each side needs, who counts first, and what follows from that. */
+private fun Spoken.claimNeeds(choice: LateChoice, leastCount: Int) {
+    val isDealer = choice.view.isDealer
+    val need = GAME_POINTS - choice.view.score
+    val opponentNeed = GAME_POINTS - choice.view.opponentScore
+    fun String.isAmount(points: Int) = this == if (points == 1) "point" else "$points"
+
     claim("[Yy]ou need (\\d+)( and count first)?(?=[,.])") { (points, isFirst) ->
-        points.toInt() == need && isFirst.isEmpty() == view.isDealer
+        points.toInt() == need && isFirst.isEmpty() == isDealer
     }
-    claim("[Tt]he computer needs (\\d+)\\b(?! point)( and counts (?:first|before you))?") { (points, isFirst) ->
-        points.toInt() == GAME_POINTS - view.opponentScore && (isFirst.isEmpty() || view.isDealer)
+    claim("[Tt]he computer needs (\\d+)( and counts first)?") { (points, isFirst) ->
+        points.toInt() == opponentNeed && isFirst.isEmpty() != isDealer
     }
-    claim("try to peg (\\d+) in the play") { (points) -> points.toInt() == need && view.isDealer }
-    claim("try to hold it back in the play") { view.isDealer }
-    claim("can win before any hand is counted") { !view.isDealer }
+    claim("your best chance is to peg (\\d+) in the play") { (points) ->
+        isDealer && points.toInt() == need && choice.leaders.any { odds ->
+            val afterThePlay = odds.win - odds.won(Stage.PLAY)
+            odds.won(Stage.PLAY) >= afterThePlay && afterThePlay < 1 - odds.win
+        }
+    }
+    claim("so the computer can only win before you count") {
+        !isDealer && leastCount >= need && abs(choice.yours.win + choice.yours.lost(Stage.PLAY) - 1) < 1e-9
+    }
+    claim("the computer could peg the (\\w+) it needs before that") { (points) ->
+        !isDealer && points.isAmount(opponentNeed) && choice.all.any { it.lost(Stage.PLAY) > 0 }
+    }
     claim("You count first and will have the (\\w+) you need") { (points) ->
-        !view.isDealer && leastCount >= need && points == if (need == 1) "point" else "$need"
+        !isDealer && points.isAmount(need) && leastCount >= need
+    }
+    claim("You will have the (\\w+) you need when you count") { (points) ->
+        isDealer && points.isAmount(need) && leastCount >= need
+    }
+    claim("your hand is worth (\\d+) of the (\\d+) you need") { (hand, points) ->
+        isDealer && hand.toInt() == leastCount && points.toInt() == need && leastCount < need
     }
     claim("You count first and your hand is worth (\\w+), so you need (\\d+) more from the play") { (hand, more) ->
-        !view.isDealer && leastCount == (hand.toIntOrNull() ?: 0) && leastCount + more.toInt() == need
+        !isDealer && leastCount == (hand.toIntOrNull() ?: 0) && leastCount + more.toInt() == need
+    }
+    claim("this is probably your last count") {
+        !isDealer && choice.all.all { it.won(Stage.LATER) + it.lost(Stage.LATER) < 0.5 }
     }
 }
 
 /** How often one choice wins or loses in this hand, against another. */
 private fun Spoken.claimShares(choice: LateChoice) {
-    claim("($CHOICE) ((?:nearly always |hardly ever )?(?:$DEED)[^.,]*), and ($CHOICE) (?:only )?($OFTEN)") {
-            (named, deed, rival, rivalOften) ->
-        isShare(deed, choice.share(deed, named)) && isShare(rivalOften, choice.share(deed, rival))
+    claim("($CHOICE) ($DEED)(?! a little)") { (named, deed) -> isShare(deed, choice.share(deed, named)) }
+    claim("($DEED), and ($CHOICE) (?:only )?(about \\d+|nearly always|hardly ever)") { (deed, rival, often) ->
+        isShare(often, choice.share(deed, rival))
     }
-    claim("($CHOICE) ($DEED) a little (more|less) often than ($CHOICE) would") { (named, deed, more, rival) ->
+    claim("($CHOICE) ($DEED),? a little (more|less) often than ($CHOICE)") { (named, deed, more, rival) ->
         val difference = choice.share(deed, named) - choice.share(deed, rival)
         if (more == "more") difference > 0 && difference < 0.05 else difference < 0 && difference > -0.05
-    }
-    claim("gets you (\\d+) from the play and your hand") { (points) ->
-        points.toInt() == GAME_POINTS - choice.view.score && !choice.view.isDealer
-    }
-    claim("($CHOICE) gets you there more often\\.") { (named) -> choice.share("there", named) > choice.share("there") }
-    claim("($CHOICE) stops it more often") { (named) ->
-        val deed = if (choice.view.isDealer) "win first" else "that way"
-        choice.share(deed, named) < choice.share(deed)
     }
 }
 

@@ -41,7 +41,7 @@ internal class DiscardCoach(private val view: PlayerView) : Study {
         listOf(facts.held("You keep", best), facts.cribReason(best), facts.outlook(best))
 
     private fun praise(yours: DiscardOption): String {
-        val last = if (yours == best) facts.prospect(yours) else facts.asGoodAs(best)
+        val last = if (yours == best) facts.prospect(yours) else facts.nextTo(best, yours)
         val usual = listOf(facts.held("You kept", yours), facts.cribReason(yours), last)
         return brief(endgame?.explain(yours, "your toss", "You kept") ?: usual)
     }

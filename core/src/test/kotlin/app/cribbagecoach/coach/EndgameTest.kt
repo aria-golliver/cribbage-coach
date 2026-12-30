@@ -22,21 +22,23 @@ class EndgameTest {
     @Test
     fun `a hand that is sure to be enough beats a bigger one`() {
         val lead = tossAt(115, 110, "2D 4D 4S 6C 7D 9H")
+        val lastCount = "You need 6 and count first, and the computer needs 11, so this is probably your last count."
         assertHint(
             lead, "6C 7D",
-            "You need 6 and count first. This toss keeps 6 or more whatever the starter is, " +
+            "$lastCount This toss keeps 6 or more whatever the starter is, " +
                 "and tossing 2♦ and 9♥ with only 26 of the 46 starters.",
         )
         assertCostly(
             lead, "2D 9H",
-            "You need 6 and count first. Tossing 6♣ and 7♦ keeps 6 or more whatever the starter is, " +
+            "$lastCount Tossing 6♣ and 7♦ keeps 6 or more whatever the starter is, " +
                 "and your toss with only 26 of the 46 starters. Your toss wins about 15 fewer games in 100.",
         )
 
         val close = tossAt(115, 112, "AS 3C 3H 4C 4D KH")
         assertHint(
             close, "3C 3H",
-            "You need 6 and count first. This toss keeps 6 or more whatever the starter is, " +
+            "You need 6 and count first, and the computer needs 9, so this is probably your last count. " +
+                "This toss keeps 6 or more whatever the starter is, " +
                 "and tossing A♠ and K♥ with only 27 of the 46 starters.",
         )
         assertEquals(Verdict.COSTLY, Coach.discardFeedback(close, cardsOf("AS KH")).verdict)
@@ -63,22 +65,35 @@ class EndgameTest {
             tossAt(116, 117, "4D 4S 9D QC QD KH"), "9D KH",
             "You need 5 and count first, and the computer needs 4, so this is probably your last count. " +
                 "You keep 4 points: a pair of 4s and a pair of queens. " +
-                "If the starter is an ace, this hand is worth 12 points.",
+                "This toss keeps 5 or more with 16 of the 46 starters.",
+        )
+        assertHint(
+            tossAt(118, 103, "AD 2C 3S 8D 9H 10H"), "8D 10H",
+            "You need 3 and count first, and the computer needs 18. You keep 5 points: a fifteen and a run (A-2-3). " +
+                "That is enough, so the computer can only win before you count.",
         )
     }
 
     @Test
-    fun `the play matters most when the computer can win in it`() {
+    fun `a game that is as good as over is called that`() {
+        assertHint(
+            tossAt(85, 118, "2H 2S 4H 6D JC QC", isDealer = true), "JC QC",
+            "The computer needs 3 and counts first, and you need 36, so it nearly always wins from here, " +
+                "whatever you toss. You keep 2 points: a pair of 2s.",
+        )
+    }
+
+    @Test
+    fun `small cards matter most when the computer can win in the play`() {
         val view = tossAt(118, 119, "AS 4C 4D 5S 6D 6H")
-        val danger = "The computer needs 2 and can win before any hand is counted, so choose for the play."
+        val danger = "You need 3 and count first, but the computer could peg the 2 it needs before that. " +
+            "Small cards like A♠ are worth saving for when nothing else fits under 31."
         assertHint(
             view, "6D 6H",
-            "$danger This toss lets it win that way about 40 times in 100, and tossing A♠ and 6♦ about 85.",
+            "$danger This toss lets the computer win in the play about 40 times in 100, " +
+                "and tossing A♠ and 6♦ about 85.",
         )
-        assertCostly(
-            view, "AS 6D",
-            "$danger Tossing 6♦ and 6♥ stops it more often. Your toss wins about 45 fewer games in 100.",
-        )
+        assertCostly(view, "AS 6D", "$danger Your toss wins about 45 fewer games in 100.")
     }
 
     @Test
@@ -86,21 +101,41 @@ class EndgameTest {
         val toss = tossAt(117, 116, "2S 4C 5C 7D 9D 9H", isDealer = true)
         assertHint(
             toss, "9D 9H",
-            "The computer needs 5 and counts before you, so try to peg 4 in the play. " +
+            "The computer needs 5 and counts first, so your best chance is to peg 4 in the play. " +
                 "This toss gets you there about 65 times in 100, and tossing 5♣ and 7♦ only about 30.",
         )
         assertEquals(Verdict.COSTLY, Coach.discardFeedback(toss, cardsOf("5C 7D")).verdict)
 
-        val situation = "The computer needs 8 and counts before you, so try to peg 2 in the play."
+        val onJack = answerAt(119, 113, "2D 2H 4S 9S", starter = "8H", lead = "JC")
+        val chance = "The computer needs 8 and counts first, so your best chance is to peg 2 in the play. " +
+            "Small cards like 2♦ are worth saving for when nothing else fits under 31."
+        assertHint(onJack, "9S", "$chance 9♠ gets you there about 95 times in 100, and 2♦ only about 65.")
+        assertCostly(onJack, "2D", "$chance 2♦ wins about 25 fewer games in 100.")
+    }
+
+    @Test
+    fun `a dealer hears what the hand will bring`() {
         assertHint(
-            onJack, "9S",
-            "$situation 9♠ gets you there about 95 times in 100, and 2♦ only about 65. " +
-                "If the computer plays a 10, J, Q or K, your 2♦ makes 31.",
+            answerAt(105, 112, "4D 5D 5H 6S", starter = "6D", lead = "8C"), "5D",
+            "You will have the 16 you need when you count, but the computer needs 9 and counts first. " +
+                "After 5♦, the computer's next card scores only if it is a 2 (makes 15, for 2) " +
+                "or a 5 (a pair, for 2). " +
+                "You keep 4♦ for later, when only small cards fit under 31.",
         )
+        assertHint(
+            answerAt(107, 115, "AD AH 2D QH", starter = "8C", lead = "2S"), "2D",
+            "The computer needs 6 and counts first, and your hand is worth 2 of the 14 you need. " +
+                "2♦ pairs the 2 for 2 points. A 2 on 2♦ could win the game for the computer.",
+        )
+    }
+
+    @Test
+    fun `a card that lets the computer win at once is called that`() {
         assertCostly(
-            onJack, "2D",
-            "$situation Small cards like 2♦ are worth saving for when nothing else fits under 31. " +
-                "2♦ wins about 25 fewer games in 100.",
+            answerAt(119, 118, "AS 3C 3S 6S", starter = "4S", lead = "2S"), "AS",
+            "The computer needs 3 and counts first, so your best chance is to peg 2 in the play. " +
+                "A 3 on A♠ could win the game for the computer, and nothing on 6♠ could. " +
+                "A♠ wins about 15 fewer games in 100.",
         )
     }
 
@@ -116,20 +151,14 @@ class EndgameTest {
         assertEquals(why, feedback.text.plainSuits())
     }
 
-    /** Two points from winning, with the computer eight short and its jack on the table. */
-    private val onJack = PlayerView(
-        seat = Seat.YOU,
-        isDealer = true,
-        score = 119,
-        opponentScore = 113,
-        hand = cardsOf("2D 2H 4S 9S"),
-        tossed = cardsOf("QS KD"),
-        starter = Card.parse("8H"),
-        sequence = listOf(PlayedCard(Seat.COMPUTER, Card.parse("JC"))),
-        finished = emptyList(),
-        opponentCards = 3,
-        opponentSaidGo = false,
-    )
+    /** The first card that a dealer lays, on the computer's [lead]. */
+    private fun answerAt(you: Int, computer: Int, hand: String, starter: String, lead: String) =
+        tossAt(you, computer, hand, isDealer = true).copy(
+            tossed = cardsOf("QS KD"),
+            starter = Card.parse(starter),
+            sequence = listOf(PlayedCard(Seat.COMPUTER, Card.parse(lead))),
+            opponentCards = 3,
+        )
 
     /** A choice that could be made, with its points on average. */
     private class Option(val cards: List<Card>, val average: Double, val odds: Odds)
@@ -202,8 +231,8 @@ class EndgameTest {
         val changes = views.parallelStream().map { view ->
             val rankings = listOf(1, 2).map { seed ->
                 val options = options(view, seed)
-                val ranking = Ranking(options, options.first(), { it.average }, { it.odds })
-                options.indexOf(ranking.best) to options.map { ranking.cost(it) }
+                val best = bestOf(options, options.first()) { it.odds.win }
+                options.indexOf(best) to options.map { best.odds.win - it.odds.win }
             }
             val (best, costs) = rankings.first()
             val (otherBest, otherCosts) = rankings.last()

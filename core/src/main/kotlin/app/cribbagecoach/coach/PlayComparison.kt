@@ -31,9 +31,13 @@ internal class PlayComparison(
         else "You scored ${points(yours.pointsNow)}, but there was more: $scoring"
     }
 
+    /** That the computer could win at once after this card, but not after the best one. */
+    fun gameAtStake(): String? = facts.gameAtStake(yours)
+        ?.takeIf { yours.fatalReplies.isNotEmpty() && best.fatalReplies.isEmpty() }
+        ?.let { "${it.removeSuffix(".")}, and nothing on ${best.card} could." }
+
     /** What the computer can do with this card that it could not do with the best one. */
     fun problem(): String? = when {
-        yours.fatalReplies.isNotEmpty() && best.fatalReplies.isEmpty() -> facts.gameAtStake(yours)
         yours.invitesTenCard && !best.invitesTenCard -> facts.tenCardThreat(yours)
         yours.pointsNow > best.pointsNow && yours.threats.isNotEmpty() -> {
             val (rank, worth) = yours.threats.maxBy { it.value }
@@ -81,7 +85,7 @@ internal class PlayComparison(
     private fun isHarderToAnswer(): Boolean =
         best.count > yours.count && (best.count + 5 >= COUNT_LIMIT || yours.count + 10 <= COUNT_LIMIT)
 
-    private fun wasted(): String? = facts.wastedLowCard(yours).takeIf { best.card.rank.value > LOW_CARD }
+    fun wasted(): String? = facts.wastedLowCard(yours).takeIf { best.card.rank.value > LOW_CARD }
 
     /** When either card ends the count for the same points, all that differs is the card left over. */
     private fun toSave(): String? =

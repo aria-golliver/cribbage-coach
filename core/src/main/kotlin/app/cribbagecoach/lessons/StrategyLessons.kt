@@ -306,8 +306,9 @@ internal val playingToTheScore = Lesson(
             hand = cardsOf("AD 5S 6H 7C 8D KS"),
             isDealer = false,
             best = setOfCards("AD KS"),
-            explanation = "5-6-7-8 is worth 6 now, and every starter in the deck adds at least 2. So it always gives " +
-                "you the 8 you need. Ace-6-7-8 is worth 7 now, but some starters add nothing.",
+            explanation = "5-6-7-8 is worth 6 now, and every starter in the deck adds at least 2. So you will have " +
+                "the 8 you need, unless the computer pegs 9 first. Ace-6-7-8 is worth 7 now, but some starters " +
+                "add nothing.",
         ),
         QuizStep(
             title = "When you count second",

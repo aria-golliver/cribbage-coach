@@ -13,7 +13,6 @@ import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.PlayedCard
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.ShowTurn
-import app.cribbagecoach.rules.ShownHand
 import app.cribbagecoach.rules.viewFor
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -153,7 +152,7 @@ class GameSession(
     }
 
     private fun select(cards: List<Card>) {
-        _table.update { it.copy(selected = cards, action = actionFor(cards)) }
+        _table.update { it.copy(selected = cards, action = Narrator.mainButton(game, cards)) }
     }
 
     private fun perform(action: GameAction, ownCount: OwnCount? = null, comment: (() -> Feedback)? = null) {
@@ -247,7 +246,7 @@ class GameSession(
                 canChoose = choosing,
                 canAskForHint = choosing && coaching && it.hint == null,
                 asksForCount = settings.countOwnHands && turn != null && ownerOf(turn) == Seat.YOU,
-                action = actionFor(it.selected),
+                action = Narrator.mainButton(game, it.selected),
             )
         }
     }
@@ -255,33 +254,6 @@ class GameSession(
     private val coaching: Boolean get() = guided || settings.coach
 
     private fun ownerOf(turn: ShowTurn): Seat = if (turn == ShowTurn.NON_DEALER_HAND) game.nonDealer else game.dealer
-
-    private fun actionFor(selected: List<Card>): TableAction = when (game.phase) {
-        Phase.CUT_FOR_DEAL -> when {
-            game.dealCut == null -> TableAction("Cut for deal")
-            game.dealSettled -> TableAction("Deal the cards")
-            else -> TableAction("Cut again")
-        }
-        Phase.DISCARD -> when {
-            selected.size < 2 -> TableAction("Choose two for the crib", enabled = false)
-            game.dealer == Seat.YOU -> TableAction("Toss to your crib")
-            else -> TableAction("Toss to the computer's crib")
-        }
-        Phase.CUT_STARTER -> TableAction("Cut the starter")
-        Phase.PLAY -> when {
-            game.mustSayGo(Seat.YOU) -> TableAction("Say \"go\"")
-            selected.isEmpty() -> TableAction("Choose a card to play", enabled = false)
-            else -> {
-                val card = selected.single()
-                TableAction("Play $card to make ${(game.play?.count ?: 0) + card.rank.value}")
-            }
-        }
-        Phase.SHOW -> when (val turn = game.nextCount) {
-            null -> TableAction("Deal the next hand")
-            else -> TableAction("Count ${game.shownHand(turn).describe()}")
-        }
-        Phase.GAME_OVER -> TableAction("Play again")
-    }
 
     private fun flashFor(events: List<GameEvent>, last: ScoreFlash?): ScoreFlash? {
         val scored = events.mapNotNull { event ->
@@ -309,10 +281,4 @@ class GameSession(
             Phase.GAME_OVER -> Scene.GAME_OVER
         }
     }
-}
-
-/** "your hand", "the computer's crib" and so on. */
-fun ShownHand.describe(): String {
-    val whose = if (owner == Seat.YOU) "your" else "the computer's"
-    return "$whose ${if (isCrib) "crib" else "hand"}"
 }

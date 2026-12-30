@@ -1,9 +1,13 @@
 package app.cribbagecoach.session
 
+import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.GameEvent
+import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.PegItem
 import app.cribbagecoach.rules.PegKind
+import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.Seat
+import app.cribbagecoach.rules.ShownHand
 import app.cribbagecoach.rules.Skunk
 
 /** Puts what happens at the table into words. */
@@ -38,6 +42,34 @@ internal object Narrator {
             }
         }
         return lines
+    }
+
+    /** What the main button says when it is up to the player to go on. */
+    fun mainButton(game: GameState, selected: List<Card>): TableAction = when (game.phase) {
+        Phase.CUT_FOR_DEAL -> when {
+            game.dealCut == null -> TableAction("Cut for deal")
+            game.dealSettled -> TableAction("Deal the cards")
+            else -> TableAction("Cut again")
+        }
+        Phase.DISCARD -> when {
+            selected.size < 2 -> TableAction("Choose two for the crib", enabled = false)
+            game.dealer == Seat.YOU -> TableAction("Toss to your crib")
+            else -> TableAction("Toss to the computer's crib")
+        }
+        Phase.CUT_STARTER -> TableAction("Cut the starter")
+        Phase.PLAY -> when {
+            game.mustSayGo(Seat.YOU) -> TableAction("Say \"go\"")
+            selected.isEmpty() -> TableAction("Choose a card to play", enabled = false)
+            else -> {
+                val card = selected.single()
+                TableAction("Play $card to make ${(game.play?.count ?: 0) + card.rank.value}")
+            }
+        }
+        Phase.SHOW -> when (val turn = game.nextCount) {
+            null -> TableAction("Deal the next hand")
+            else -> TableAction("Count ${game.shownHand(turn).describe()}")
+        }
+        Phase.GAME_OVER -> TableAction("Play again")
     }
 
     private fun dealCut(event: GameEvent.DealCut): String {
@@ -85,4 +117,10 @@ internal object Narrator {
 
     private fun List<String>.joinWithAnd(): String =
         if (size < 2) joinToString() else dropLast(1).joinToString() + " and " + last()
+}
+
+/** "your hand", "the computer's crib" and so on. */
+fun ShownHand.describe(): String {
+    val whose = if (owner == Seat.YOU) "your" else "the computer's"
+    return "$whose ${if (isCrib) "crib" else "hand"}"
 }

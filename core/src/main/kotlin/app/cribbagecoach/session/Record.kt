@@ -5,7 +5,6 @@ import app.cribbagecoach.rules.GameState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 
 /**
  * Stores a game as it goes along, together with every choice the player makes in it.
@@ -42,7 +41,7 @@ internal class Record(
 
     private fun save(change: suspend (SavedGame) -> SavedGame) {
         val last = latest
-        latest = scope.async { change(last.await()).also(store) }
+        latest = scope.workOut { change(last.await()).also(store) }
     }
 
     private suspend fun SavedGame.adding(made: MadeChoice, takenBack: Boolean = false): SavedGame {

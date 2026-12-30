@@ -8,7 +8,6 @@ import app.cribbagecoach.rules.PlayerView
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
 /** A choice the player is facing, and what the coach has said about it so far. */
@@ -19,7 +18,7 @@ internal class OpenChoice(
     think: suspend (PlayerView) -> Study,
 ) {
     /** The coach thinks while the player does, so that it is usually done by the time it has to say something. */
-    private val study: Deferred<Study> = scope.async(thinking) { think(view) }
+    private val study: Deferred<Study> = scope.workOut(thinking) { think(view) }
 
     var hint: Advice? = null
         private set
@@ -42,7 +41,7 @@ internal class OpenChoice(
     }
 
     fun choose(cards: List<Card>) =
-        MadeChoice(view, cards, advice, scope.async(thinking) { study.await().feedback(cards) })
+        MadeChoice(view, cards, advice, scope.workOut(thinking) { study.await().feedback(cards) })
 }
 
 /** A choice the player has made, while the coach may still be working out what to make of it. */

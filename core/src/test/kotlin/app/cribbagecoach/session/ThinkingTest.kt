@@ -1,7 +1,10 @@
 package app.cribbagecoach.session
 
+import app.cribbagecoach.coach.Advice
+import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Study
 import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.viewFor
@@ -17,12 +20,16 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /** The coach thinks each choice through while the player does, and may still be thinking after that. */
@@ -109,5 +116,29 @@ class ThinkingTest {
             sitting.settle()
             assertEquals(listOf(start), sitting.saves)
         }
+    }
+
+    @Test
+    fun `nothing breaks down in silence, even if nobody is waiting for it`() = runTest {
+        val speechless = object : Study {
+            override fun hint(): Advice = error("No hint")
+            override fun feedback(cards: List<Card>): Feedback = error("No comment")
+        }
+        val failures = mutableListOf<String?>()
+        val handler = CoroutineExceptionHandler { _, failure -> failures += failure.message }
+
+        fun playCard(study: (PlayerView) -> Study, store: (SavedGame) -> Unit = {}) {
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + Job() + handler)
+            val coachOff = Settings(coach = false)
+            val session = GameSession(SavedGame(Hand.lead), coachOff, scope, study = { study(it) }, onMove = store)
+            advanceUntilIdle()
+            session.tap(Card.parse("2S"))
+            session.act()
+            advanceUntilIdle()
+        }
+        playCard(study = { error("No idea") })
+        playCard(study = { speechless })
+        playCard(study = ::LowCardCoach, store = { error("No room") })
+        assertEquals(listOf<String?>("No idea", "No comment", "No room"), failures)
     }
 }

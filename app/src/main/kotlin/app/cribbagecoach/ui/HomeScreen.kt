@@ -1,6 +1,7 @@
 package app.cribbagecoach.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,8 +48,10 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        CardFan()
-        Spacer(Modifier.height(8.dp))
+        Box(contentAlignment = Alignment.BottomCenter) {
+            CardFan(Modifier.padding(bottom = 40.dp))
+            Standing(Pose.HELLO, 104.dp)
+        }
         Text(
             "Cribbage Coach",
             Modifier.semantics { heading() },
@@ -107,8 +110,8 @@ fun ReplaceGameDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
 
 /** The perfect hand: three fives and a jack, with the fourth five to come. */
 @Composable
-private fun CardFan() {
-    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy((-34).dp)) {
+private fun CardFan(modifier: Modifier) {
+    Row(modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy((-34).dp)) {
         cardsOf("5C 5D 5S JH").forEachIndexed { i, card ->
             val turn = i - 1.5f
             CardFace(

@@ -1,0 +1,145 @@
+package app.cribbagecoach.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.cribbagecoach.coach.Coach
+import app.cribbagecoach.coach.Feedback
+import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.rules.Card
+import app.cribbagecoach.rules.PlayerView
+import app.cribbagecoach.ui.theme.palette
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+
+/** A position to decide, and what the coach makes of the answer. It thinks while the player does. */
+@Stable
+class Decision(val view: PlayerView, private val scope: CoroutineScope) {
+    private val study = scope.async(Dispatchers.Default) { Coach.study(view) }
+    private val isDiscard = view.starter == null
+
+    private var isDecided by mutableStateOf(false)
+
+    var selected by mutableStateOf(emptyList<Card>())
+        private set
+
+    /** Null until the player has decided. */
+    var feedback: Feedback? by mutableStateOf(null)
+        private set
+
+    val canDecide: Boolean get() = !isDecided && selected.size == if (isDiscard) 2 else 1
+
+    /** What the question is, and what the button does once cards are chosen. */
+    val question: String
+        get() = when {
+            isDiscard -> "Which two do you toss?"
+            view.sequence.isEmpty() -> "It's your lead. Which card do you play?"
+            else -> "The count is ${view.count}. Which card do you play?"
+        }
+    val action: String
+        get() = when {
+            isDiscard -> "Toss these two"
+            else -> selected.firstOrNull()?.let { "Play $it to make ${view.count + it.rank.value}" } ?: "Choose a card"
+        }
+
+    fun tap(card: Card) {
+        if (isDecided) return
+        selected = when {
+            card in selected -> selected - card
+            isDiscard -> selected.takeLast(1) + card
+            else -> listOf(card)
+        }
+    }
+
+    fun decide(onAnswer: (Feedback) -> Unit) {
+        if (!canDecide) return
+        isDecided = true
+        scope.launch {
+            val answer = study.await().feedback(selected)
+            feedback = answer
+            onAnswer(answer)
+        }
+    }
+
+    fun markOf(card: Card): CardMark = feedback?.markOf(card, selected) ?: when {
+        card in selected -> CardMark.SELECTED
+        !isDiscard && card !in view.playable -> CardMark.FADED
+        else -> CardMark.NONE
+    }
+}
+
+/** Sets apart the cards that were best from the ones that were [chosen]. */
+fun Feedback.markOf(card: Card, chosen: List<Card>): CardMark = when (card) {
+    in better -> CardMark.ANSWER
+    in chosen -> if (verdict == Verdict.BEST) CardMark.ANSWER else CardMark.SELECTED
+    else -> CardMark.NONE
+}
+
+/** The question, the table it is about, and in the question's place the coach's comment once it is answered. */
+@Composable
+fun DecisionView(decision: Decision, extra: @Composable ColumnScope.() -> Unit = {}) {
+    val view = decision.view
+    val feedback = decision.feedback
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        CoachSays(
+            mood = when (feedback?.verdict) {
+                null -> Mood.HAPPY
+                Verdict.BEST -> Mood.CHEERING
+                Verdict.FINE -> Mood.HAPPY
+                Verdict.COSTLY -> Mood.SORRY
+            },
+            occasion = decision,
+            paper = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            beside = { Circumstances(view) },
+        ) {
+            if (feedback == null) {
+                PaperText(decision.question, style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Comment(feedback)
+            }
+        }
+        Position(view, markOf = decision::markOf, onTap = decision::tap)
+        extra()
+    }
+}
+
+/** What the coach makes of a choice. */
+@Composable
+fun Comment(feedback: Feedback) {
+    PaperText(
+        feedback.title,
+        style = MaterialTheme.typography.titleMedium,
+        color = if (feedback.verdict == Verdict.COSTLY) palette.caution else palette.good,
+    )
+    PaperText(feedback.text)
+}
+
+/** Who deals and, once there is a score, what it is. */
+@Composable
+fun Circumstances(view: PlayerView) {
+    Column {
+        FeltText(
+            when {
+                view.starter != null -> if (view.isDealer) "You deal." else "The computer deals."
+                view.isDealer -> "You deal: it's your crib."
+                else -> "The computer deals: it's their crib."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (view.score + view.opponentScore > 0) SmallPrint("You have ${view.score}, the computer has ${view.opponentScore}.")
+    }
+}

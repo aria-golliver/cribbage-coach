@@ -49,7 +49,10 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onClose: ()
                 onChange(settings.copy(look = Look.CLASSIC))
             }
         }
-        Heading("Help while you play")
+        Row(verticalAlignment = Alignment.Bottom) {
+            Heading("Help while you play", Modifier.weight(1f))
+            Standing(if (settings.coach) Pose.HELLO else Pose.COMFORTING, 64.dp)
+        }
         Toggle("Coach", "Offers hints and comments on your moves", settings.coach) {
             onChange(settings.copy(coach = it))
         }
@@ -130,10 +133,10 @@ fun ScoringScreen(onClose: () -> Unit) {
 }
 
 @Composable
-private fun Heading(text: String) {
+private fun Heading(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        Modifier.padding(top = 8.dp).semantics { heading() },
+        modifier.padding(top = 8.dp).semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
     )
 }

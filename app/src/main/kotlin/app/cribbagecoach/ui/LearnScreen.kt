@@ -40,6 +40,7 @@ fun LearnScreen(
     onGuidedGame: () -> Unit,
     onCountDrill: () -> Unit,
     onDiscardDrill: () -> Unit,
+    onPlayDrill: () -> Unit,
     onClose: () -> Unit,
 ) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +84,9 @@ fun LearnScreen(
             item {
                 Entry("Choose discards", "Pick two for the crib and see how they compare.", onClick = onDiscardDrill)
             }
+            item {
+                Entry("Choose a card to play", "Find the best card in the middle of a count.", onClick = onPlayDrill)
+            }
         }
     }
     if (isAsking) {
@@ -103,7 +107,7 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun Entry(title: String, summary: String, number: Int? = null, isDone: Boolean = false, onClick: () -> Unit) {
+fun Entry(title: String, summary: String, number: Int? = null, isDone: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick,
         Modifier.fillMaxWidth(),

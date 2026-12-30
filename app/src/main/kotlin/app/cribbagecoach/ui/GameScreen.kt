@@ -1,6 +1,5 @@
 package app.cribbagecoach.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cribbagecoach.R
 import app.cribbagecoach.coach.GuideNote
-import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.PlayedCard
@@ -81,21 +79,23 @@ fun GameScreen(
     var isReady by rememberSaveable(table.game.counted) { mutableStateOf(table.game.counted == 0) }
     val isAnswering = table.asksForCount && isReady
     val counting = table.scene == Scene.SHOW || (table.scene == Scene.GAME_OVER && table.game.lastCounted != null)
+    val hasCoach = session.settings.coach || table.guided
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(bottom = 8.dp)) {
             Header(table, onScoring, onSettings, onClose)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
                 Board(table.game.scores, table.game.backPegs)
                 if (counting) {
-                    CountPanel(table, isAnswering, session::submitCount, Modifier.weight(1f))
+                    CountPanel(table, isAnswering, hasCoach, session::submitCount, Modifier.weight(1f))
                 } else {
-                    PlayArea(table, Modifier.weight(1f))
+                    PlayArea(table, hasCoach, Modifier.weight(1f))
                     YourHand(table, session::tap)
                 }
                 if (!isAnswering) {
                     Actions(
                         table,
                         onHint = session::askForHint,
+                        onTakeBack = session::takeBack,
                         onAct = when {
                             table.scene == Scene.GAME_OVER -> onNewGame
                             table.asksForCount -> ({ isReady = true })
@@ -177,14 +177,10 @@ private fun Flash(flash: ScoreFlash, modifier: Modifier) {
 }
 
 @Composable
-private fun DealCut(game: GameState, modifier: Modifier) {
+private fun DealCut(game: GameState, hasCoach: Boolean, modifier: Modifier) {
     val cut = game.dealCut
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-        FeltText(
-            "Cut the deck to see who deals first. The lower card deals, and aces are low.",
-            Modifier.padding(horizontal = 16.dp),
-            textAlign = TextAlign.Center,
-        )
+        Instruction("Cut the deck to see who deals first. The lower card deals, and aces are low.", hasCoach)
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Labelled("You") { if (cut == null) CardBack(CUT_CARD) else CardFace(cut.you, CUT_CARD) }
             Labelled("Computer") { if (cut == null) CardBack(CUT_CARD) else CardFace(cut.computer, CUT_CARD) }
@@ -194,11 +190,13 @@ private fun DealCut(game: GameState, modifier: Modifier) {
 
 private val CUT_CARD = 72.dp
 
+/** What to do next, from Peggy if the coach is on. */
 @Composable
-private fun Labelled(label: String, content: @Composable () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        content()
-        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.onTableSoft)
+private fun Instruction(text: String, hasCoach: Boolean) {
+    if (hasCoach) {
+        CoachSays(Mood.HAPPY) { PaperText(text, style = MaterialTheme.typography.bodyLarge) }
+    } else {
+        FeltText(text)
     }
 }
 
@@ -208,23 +206,23 @@ private fun Labelled(label: String, content: @Composable () -> Unit) {
  * left out until the next move clears the advice away.
  */
 @Composable
-private fun PlayArea(table: TableState, modifier: Modifier) {
+private fun PlayArea(table: TableState, hasCoach: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val isShort = maxHeight < 300.dp
         Column(Modifier.fillMaxSize()) {
             // Weighted, so it only gets the height that the rest does not need.
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (table.scene == Scene.CUT_FOR_DEAL) {
-                    DealCut(table.game, Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()))
-                } else {
-                    TheirSide(table.game, Modifier.allOrNothing())
+                val centered = Modifier.align(Alignment.Center).verticalScroll(rememberScrollState())
+                when (table.scene) {
+                    Scene.CUT_FOR_DEAL -> DealCut(table.game, hasCoach, centered)
+                    Scene.GAME_OVER -> Result(table.game, centered)
+                    else -> TheirSide(table.game, Modifier.allOrNothing())
                 }
             }
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Box(Modifier.verticalScroll(rememberScrollState())) {
                 // Two lines are set aside for the log, so that the table does not jump about.
-                Log(table.log, if (isShort) Modifier else Modifier.padding(top = 8.dp).heightIn(min = 44.dp))
-                CoachPanel(table)
+                Remarks(table, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
             }
         }
     }
@@ -306,7 +304,13 @@ private fun LaidCard(played: PlayedCard, width: Dp, modifier: Modifier) {
 
 /** The show: each hand as it is counted, or the number pad when the player is counting their own. */
 @Composable
-private fun CountPanel(table: TableState, isAnswering: Boolean, onCount: (Int) -> Unit, modifier: Modifier) {
+private fun CountPanel(
+    table: TableState,
+    isAnswering: Boolean,
+    hasCoach: Boolean,
+    onCount: (Int) -> Unit,
+    modifier: Modifier,
+) {
     val last = table.game.lastCounted
     val next = table.game.nextCount?.let(table.game::shownHand)
     Column(
@@ -316,10 +320,10 @@ private fun CountPanel(table: TableState, isAnswering: Boolean, onCount: (Int) -
         when {
             next != null && isAnswering -> {
                 UpNext(next, table, isFaceUp = true)
-                FeltText("How many points is it worth, with the starter?")
+                Instruction("How many points is it worth, with the starter?", hasCoach)
                 ScorePad(onCount)
             }
-            last != null -> Counted(last, table)
+            last != null -> Counted(last, table, hasCoach)
             next != null -> {
                 Log(table.log)
                 UpNext(next, table, isFaceUp = next.owner == Seat.YOU)
@@ -346,28 +350,42 @@ private fun UpNext(hand: ShownHand, table: TableState, isFaceUp: Boolean) {
 private fun ShownHand.title(): String = describe().replaceFirstChar(Char::uppercase)
 
 @Composable
-private fun Counted(hand: ShownHand, table: TableState) {
+private fun Counted(hand: ShownHand, table: TableState, hasCoach: Boolean) {
     val starter = table.game.starter ?: return
     if (table.game.winner != null) Result(table.game)
-    Text(hand.title(), style = MaterialTheme.typography.titleLarge)
-    table.ownCount?.takeIf { it.turn == hand.turn }?.let {
-        val result = if (it.isRight) ", and that's right." else ". It's ${it.actual}."
-        FeltText("You said ${it.guess}$result")
+    val title = @Composable { Text(hand.title(), style = MaterialTheme.typography.titleLarge) }
+    val ownCount = table.ownCount?.takeIf { it.turn == hand.turn }
+    if (ownCount == null) {
+        title()
+    } else {
+        val result = "You said ${ownCount.guess}" +
+            if (ownCount.isRight) ", and that's right." else ". It's ${ownCount.actual}."
+        if (hasCoach) {
+            CoachSays(if (ownCount.isRight) Mood.CHEERING else Mood.SORRY, beside = title) {
+                PaperText(result, style = MaterialTheme.typography.bodyLarge)
+            }
+        } else {
+            title()
+            FeltText(result)
+        }
     }
     CountBreakdown(hand.cards, starter, hand.isCrib)
 }
 
 @Composable
-private fun Result(game: GameState) {
+private fun Result(game: GameState, modifier: Modifier = Modifier) {
     val won = game.winner == Seat.YOU
     val margin = when (game.skunk) {
         Skunk.NONE -> ""
         Skunk.SKUNK -> "\nThat's a skunk: the loser never reached 91."
         Skunk.DOUBLE_SKUNK -> "\nThat's a double skunk: the loser never reached 61."
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (won) "You win" else "The computer wins", style = MaterialTheme.typography.displaySmall)
-        FeltText("${game.scores.you} to ${game.scores.computer}.$margin", textAlign = TextAlign.Center)
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Standing(if (won) Pose.CHEERING else Pose.COMFORTING, 96.dp)
+        Column(Modifier.weight(1f)) {
+            Text(if (won) "You win" else "The computer wins", style = MaterialTheme.typography.displaySmall)
+            FeltText("${game.scores.you} to ${game.scores.computer}.$margin")
+        }
     }
 }
 
@@ -385,26 +403,6 @@ private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
                 Modifier.alpha(if (isNewest) 1f else 0.7f),
                 style = MaterialTheme.typography.bodyMedium,
             )
-        }
-    }
-}
-
-@Composable
-private fun CoachPanel(table: TableState) {
-    val hint = table.hint
-    val feedback = table.feedback
-    AnimatedVisibility(hint != null || feedback != null) {
-        Paper(Modifier.padding(top = 8.dp)) {
-            Column {
-                val title = hint?.title ?: feedback?.title.orEmpty()
-                val color = when {
-                    hint != null -> palette.ink
-                    feedback?.verdict == Verdict.COSTLY -> palette.caution
-                    else -> palette.good
-                }
-                PaperText(title, style = MaterialTheme.typography.titleMedium, color = color)
-                PaperText(hint?.text ?: feedback?.text.orEmpty())
-            }
         }
     }
 }
@@ -437,9 +435,10 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
 }
 
 @Composable
-private fun Actions(table: TableState, onHint: () -> Unit, onAct: () -> Unit) {
+private fun Actions(table: TableState, onHint: () -> Unit, onTakeBack: () -> Unit, onAct: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (table.canAskForHint) SideButton("Hint", onHint)
+        if (table.canTakeBack) SideButton("Take it back", onTakeBack)
         MainButton(table.action.label, onAct, Modifier.weight(1f), enabled = table.action.enabled)
     }
 }
@@ -456,7 +455,7 @@ private fun Note(note: GuideNote, onDismiss: () -> Unit) {
             .padding(16.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Paper(Modifier.border(2.dp, palette.action, MaterialTheme.shapes.medium)) {
+        CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, palette.action, MaterialTheme.shapes.medium)) {
             PaperText(note.title, style = MaterialTheme.typography.titleLarge)
             PaperText(
                 note.text,

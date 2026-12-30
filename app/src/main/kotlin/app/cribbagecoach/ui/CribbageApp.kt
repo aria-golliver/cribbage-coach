@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -28,6 +29,7 @@ private object Route {
     const val LEARN = "learn"
     const val COUNT_DRILL = "drill/count"
     const val DISCARD_DRILL = "drill/discard"
+    const val PLAY_DRILL = "drill/play"
     const val SETTINGS = "settings"
     const val SCORING = "scoring"
     const val LESSON = "lesson/"
@@ -46,7 +48,10 @@ fun CribbageApp(model: AppViewModel) {
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        CompositionLocalProvider(LocalContentColor provides palette.onTable) {
+        CompositionLocalProvider(
+            LocalContentColor provides palette.onTable,
+            LocalWhereabouts provides remember { Whereabouts() },
+        ) {
             // Keeps each screen's scroll position while another is on top of it.
             val screens = rememberSaveableStateHolder()
             val route = stack.last()
@@ -111,10 +116,12 @@ private fun Screen(
             },
             onCountDrill = { open(Route.COUNT_DRILL) },
             onDiscardDrill = { open(Route.DISCARD_DRILL) },
+            onPlayDrill = { open(Route.PLAY_DRILL) },
             onClose = back,
         )
         Route.COUNT_DRILL -> CountDrillScreen(onClose = back)
         Route.DISCARD_DRILL -> DiscardDrillScreen(onClose = back)
+        Route.PLAY_DRILL -> PlayDrillScreen(onClose = back)
         Route.SETTINGS -> SettingsScreen(model.settings, onChange = model::change, onClose = back)
         Route.SCORING -> ScoringScreen(onClose = back)
         else -> {

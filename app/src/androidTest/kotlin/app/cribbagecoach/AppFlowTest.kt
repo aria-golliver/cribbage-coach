@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.lessons.CountStep
 import app.cribbagecoach.lessons.DiscardStep
 import app.cribbagecoach.lessons.FindStep
@@ -31,6 +32,7 @@ import app.cribbagecoach.lessons.PlayStep
 import app.cribbagecoach.lessons.QuizStep
 import app.cribbagecoach.lessons.ReadStep
 import app.cribbagecoach.rules.Card
+import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.HandScorer
 import org.junit.Rule
 import org.junit.Test
@@ -63,6 +65,23 @@ class AppFlowTest {
         button("Back to all lessons").performClick()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("The rules"))
         compose.onNodeWithText("The rules").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLessonGoesOnWhereItWasLeftAndStartsOverOnceItIsDone() {
+        val lesson = Lessons.all.first()
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        button("Next").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        openFromList(lesson.title)
+        compose.onNodeWithText(lesson.steps[1].title).assertExists()
+
+        button("Back").performClick()
+        finish(lesson)
+        button("Back to all lessons").performClick()
+        openFromList(lesson.title)
+        compose.onNodeWithText(lesson.steps.first().title).assertExists()
     }
 
     private fun finish(lesson: Lesson) {
@@ -123,6 +142,33 @@ class AppFlowTest {
             }
         }
         throw AssertionError("The hand never ended")
+    }
+
+    @Test
+    fun aCostlyMoveWaitsUntilItIsTakenBackOrLeftToStand() {
+        button("New game").performClick()
+        waitFor(isYourMove)
+        while (!exists(hasText("Choose two for the crib"))) {
+            pressMain()
+            waitFor(isYourMove)
+        }
+        val hand = FullDeck.filter { exists(hasContentDescription(it.spokenName) and isSelectable()) }
+        val isDealer = exists(hasContentDescription("You, 0 points, dealer"))
+        val toss = DiscardAnalyzer.analyze(hand, isDealer).last().toss
+
+        for (c in toss) card(c).performClick()
+        pressMain()
+        waitFor(hasText("Take it back"))
+        for (c in toss) card(c).assertDoesNotExist()
+        button("Take it back").performClick()
+        for (c in hand) card(c).assertExists()
+
+        for (c in toss) card(c).performClick()
+        pressMain()
+        waitFor(hasText("Carry on"))
+        button("Carry on").performClick()
+        waitFor(isYourMove)
+        for (c in toss) card(c).assertDoesNotExist()
     }
 
     /** The main button either asks for cards or can be pressed. While the computer is busy it does neither. */
@@ -204,6 +250,6 @@ class AppFlowTest {
         /** Generous, because an emulator without hardware support can be many times slower than a phone. */
         const val TIMEOUT = 60_000L
         const val MOST_MOVES_IN_A_HAND = 60
-        val MainButtons = listOf("Cut", "Deal the", "Toss to", "Play ", "Say ", "Count ")
+        val MainButtons = listOf("Cut", "Deal the", "Toss to", "Play ", "Say ", "Count ", "Carry on")
     }
 }

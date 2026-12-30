@@ -65,8 +65,16 @@ fun LessonScreen(lesson: Lesson, next: Lesson?, onFinished: () -> Unit, onNext: 
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(step.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                    FeltText(step.text)
+                    CoachSays(
+                        Mood.HAPPY,
+                        beside = {
+                            Text(
+                                step.title,
+                                Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                        },
+                    ) { PaperText(step.text, style = MaterialTheme.typography.bodyLarge) }
                     StepBody(step, onSolved = { reached = maxOf(reached, index + 1) })
                 }
             }
@@ -97,6 +105,7 @@ private fun Finished(lesson: Lesson, next: Lesson?, onNext: () -> Unit, onClose:
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
+        Standing(Pose.CHEERING, 120.dp, Modifier.align(Alignment.CenterHorizontally))
         Text(
             "Lesson done",
             Modifier.fillMaxWidth(),
@@ -121,10 +130,15 @@ private fun StepBody(step: LessonStep, onSolved: () -> Unit) {
     }
 }
 
-/** How an answer went. */
+/** How an answer went. A wrong one that can still be put right gets something to think about. */
 @Composable
-private fun Reply(title: String, text: String, isRight: Boolean) {
-    Paper(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+private fun Reply(
+    title: String,
+    text: String,
+    isRight: Boolean,
+    mood: Mood = if (isRight) Mood.CHEERING else Mood.SORRY,
+) {
+    CoachSays(mood, paper = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         PaperText(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -165,8 +179,8 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
     when {
         isSolved -> Reply("That's it", step.success, isRight = true)
         isWrong && selected in found ->
-            Reply("Already found", "You have that one. Look for a different set.", isRight = false)
-        isWrong -> Reply("Not that one", step.hint, isRight = false)
+            Reply("Already found", "You have that one. Look for a different set.", isRight = false, Mood.THINKING)
+        isWrong -> Reply("Not that one", step.hint, isRight = false, Mood.THINKING)
     }
     if (!isSolved) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -293,7 +307,7 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
             step.explanation,
             isRight = true,
         )
-        isWrong -> Reply("Try another", step.hint, isRight = false)
+        isWrong -> Reply("Try another", step.hint, isRight = false, Mood.THINKING)
     }
     if (!isDone) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,6 +365,6 @@ private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
     }
     when {
         isDone -> Reply("That's right", step.explanation, isRight = true)
-        wrong.isNotEmpty() -> FeltText("Not quite. Have another go.")
+        wrong.isNotEmpty() -> CoachSays(Mood.THINKING) { PaperText("Not quite. Have another go.") }
     }
 }

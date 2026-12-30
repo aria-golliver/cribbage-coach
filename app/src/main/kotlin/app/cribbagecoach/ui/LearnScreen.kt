@@ -1,0 +1,144 @@
+package app.cribbagecoach.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.cribbagecoach.R
+import app.cribbagecoach.lessons.Lessons
+import app.cribbagecoach.lessons.Track
+import app.cribbagecoach.ui.theme.palette
+
+@Composable
+fun LearnScreen(
+    finished: Set<String>,
+    hasGame: Boolean,
+    onLesson: (String) -> Unit,
+    onGuidedGame: () -> Unit,
+    onCountDrill: () -> Unit,
+    onDiscardDrill: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Learn and practice", onClose)
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { SectionTitle("The rules") }
+            items(Lessons.all.filter { it.track == Track.RULES }, key = { it.id }) { lesson ->
+                Entry(
+                    lesson.title,
+                    lesson.summary,
+                    number = Lessons.all.indexOf(lesson) + 1,
+                    isDone = lesson.id in finished,
+                    onClick = { onLesson(lesson.id) },
+                )
+            }
+            item { SectionTitle("Your first game") }
+            item {
+                Entry(
+                    "Play with every step explained",
+                    "A real game, starting with a hand picked to show you the ropes.",
+                    onClick = { if (hasGame) isAsking = true else onGuidedGame() },
+                )
+            }
+            item { SectionTitle("Strategy") }
+            items(Lessons.all.filter { it.track == Track.STRATEGY }, key = { it.id }) { lesson ->
+                Entry(
+                    lesson.title,
+                    lesson.summary,
+                    number = Lessons.all.indexOf(lesson) + 1,
+                    isDone = lesson.id in finished,
+                    onClick = { onLesson(lesson.id) },
+                )
+            }
+            item { SectionTitle("Practice") }
+            item { Entry("Count hands", "Work out what a hand is worth, then check.", onClick = onCountDrill) }
+            item {
+                Entry("Choose discards", "Pick two for the crib and see how they compare.", onClick = onDiscardDrill)
+            }
+        }
+    }
+    if (isAsking) {
+        ReplaceGameDialog(onDismiss = { isAsking = false }) {
+            isAsking = false
+            onGuidedGame()
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    Text(
+        title,
+        Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+    )
+}
+
+@Composable
+private fun Entry(title: String, summary: String, number: Int? = null, isDone: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick,
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = palette.raised,
+        contentColor = palette.onTable,
+    ) {
+        Row(
+            Modifier.padding(16.dp, 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (number != null) Badge(number, isDone)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = palette.onTableSoft)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Badge(number: Int, isDone: Boolean) {
+    Surface(
+        Modifier.size(34.dp),
+        shape = CircleShape,
+        color = if (isDone) palette.action else palette.background.last(),
+        contentColor = if (isDone) palette.onAction else palette.onTable,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isDone) {
+                Icon(painterResource(R.drawable.ic_done), "Finished", Modifier.size(20.dp))
+            } else {
+                Text("$number", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}

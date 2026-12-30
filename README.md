@@ -1,0 +1,52 @@
+# Cribbage Coach
+
+Two-player cribbage for Android against a computer opponent, with a tutorial for learning the rules and
+then the strategy. It works offline and asks for no permissions.
+
+- **Lessons**: short interactive lessons on the rules, then on strategy.
+- **A guided first game**: a real game that explains each stage as you reach it.
+- **Coach**: hints before a move and comments after it, in any game. Turn it off in Settings.
+- **Practice**: endless hands to count and discards to choose.
+- **Two looks**: cute (pastels, and suits with little faces) or classic (green felt). Choose in Settings.
+
+## Install
+
+Copy `cribbage-coach.apk` to a phone running Android 8 or later and open it. Android asks you to allow
+installs from wherever you opened it, because the app did not come from a store.
+
+## Build
+
+Open this folder in Android Studio and press Run, or from a terminal with the Android SDK installed:
+
+```
+./gradlew :app:installDebug      # build and install on a connected phone
+./gradlew :app:assembleRelease   # smaller, faster APK in app/build/outputs/apk/release
+./gradlew test                   # rules, computer player, coach, lessons and colors
+./gradlew connectedDebugAndroidTest   # uses the app like a person would; needs an emulator
+```
+
+The last one erases the app's saved game and settings, so run it on an emulator, not on your phone.
+
+Release builds are signed with your local debug key so that they install without any setup. Android only
+updates an app when the key matches, so uninstall the supplied APK before installing your own build. Use
+your own key, and your own `applicationId`, before publishing anywhere.
+
+## Code
+
+| Where | What |
+| --- | --- |
+| `core/.../rules` | Cards, scoring and the rules of the game. `GameEngine.apply` turns a state and an action into the next state. |
+| `core/.../ai` | What each discard and each card played is worth on average, and the computer player. |
+| `core/.../coach` | Explains decisions in words, and guides the first game. |
+| `core/.../lessons` | The lessons and practice hands, as data. |
+| `core/.../session` | Runs a game against the clock: turns, pauses, messages, hints. |
+| `app` | The Compose UI, and saving to the device. |
+
+`core` is plain Kotlin with no Android in it. The computer and the coach only ever see a `PlayerView`,
+which leaves out the other hand, the crib and the deck, so neither can cheat.
+
+The cute look's lettering is [Fredoka](https://github.com/hafontia/Fredoka-One), used under the SIL Open Font
+License. The license is in `app/src/main/assets/licenses`.
+
+To add a lesson, add it to `Lessons.all`. The tests check every example and answer against the scoring
+code and the discard and play analysis.

@@ -1,0 +1,182 @@
+package app.cribbagecoach.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import app.cribbagecoach.R
+import app.cribbagecoach.ui.theme.palette
+
+private val RedCard = Regex("(10|[2-9AJQK])?[♥♦]\uFE0E?")
+
+/** Colors hearts and diamonds red wherever cards are named in [text]. */
+fun withRedSuits(text: String, red: Color): AnnotatedString = buildAnnotatedString {
+    var end = 0
+    for (match in RedCard.findAll(text)) {
+        append(text.substring(end, match.range.first))
+        withStyle(SpanStyle(color = red)) { append(match.value) }
+        end = match.range.last + 1
+    }
+    append(text.substring(end))
+}
+
+/** Text on the felt that may name cards. */
+@Composable
+fun FeltText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    color: Color = palette.onTable,
+    textAlign: TextAlign? = null,
+) = Text(withRedSuits(text, palette.suitRedOnTable), modifier, color = color, style = style, textAlign = textAlign)
+
+/** Text on paper that may name cards. */
+@Composable
+fun PaperText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = palette.ink,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+) = Text(
+    withRedSuits(text, palette.suitRed),
+    modifier,
+    color = color,
+    fontWeight = fontWeight,
+    style = style,
+    textAlign = textAlign,
+)
+
+/** A sheet of paper: anything the app has to say goes on one. */
+@Composable
+fun Paper(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = palette.paper,
+        contentColor = palette.ink,
+        shadowElevation = 3.dp,
+    ) {
+        Column(Modifier.padding(16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    }
+}
+
+@Composable
+fun TopBar(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        BarIcon(R.drawable.ic_back, "Back", onClose)
+        Text(
+            title,
+            Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        actions()
+    }
+}
+
+@Composable
+fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(onClick) { Icon(painterResource(icon), label, tint = palette.onTable) }
+}
+
+@Composable
+fun MainButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick,
+        modifier.heightIn(min = 52.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            disabledContainerColor = palette.idle,
+            disabledContentColor = palette.onTableSoft,
+        ),
+    ) {
+        Text(label, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun SideButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(
+        onClick,
+        modifier.heightIn(min = 52.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        border = BorderStroke(1.dp, if (enabled) palette.onTableSoft else palette.raised),
+        colors = ButtonDefaults.outlinedButtonColors(
+            // Keeps a patterned table from showing through behind the label.
+            containerColor = palette.table.copy(alpha = 0.7f),
+            contentColor = palette.onTable,
+        ),
+    ) {
+        Text(label, textAlign = TextAlign.Center)
+    }
+}
+
+/** Every score a hand can have, to tap as an answer. */
+@Composable
+fun ScorePad(onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        maxItemsInEachRow = 6,
+    ) {
+        for (points in 0..MOST_IN_A_HAND) {
+            Surface(
+                onClick = { onPick(points) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics { contentDescription = "$points points" },
+                shape = RoundedCornerShape(10.dp),
+                color = palette.raised,
+                contentColor = palette.onTable,
+            ) {
+                Row(
+                    Modifier.padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("$points", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+private const val MOST_IN_A_HAND = 29

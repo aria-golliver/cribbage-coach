@@ -1,0 +1,355 @@
+package app.cribbagecoach.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.cribbagecoach.lessons.CountStep
+import app.cribbagecoach.lessons.DiscardStep
+import app.cribbagecoach.lessons.FindStep
+import app.cribbagecoach.lessons.Lesson
+import app.cribbagecoach.lessons.LessonStep
+import app.cribbagecoach.lessons.PlayStep
+import app.cribbagecoach.lessons.QuizStep
+import app.cribbagecoach.lessons.ReadStep
+import app.cribbagecoach.rules.Card
+import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.ui.theme.palette
+
+@Composable
+fun LessonScreen(lesson: Lesson, next: Lesson?, onFinished: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    /** Steps before this one have been done, so going back does not mean doing them again. */
+    var reached by rememberSaveable { mutableIntStateOf(0) }
+    var isFinished by rememberSaveable { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar(lesson.title, onClose)
+        LinearProgressIndicator(
+            progress = { if (isFinished) 1f else index.toFloat() / lesson.steps.size },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clearAndSetSemantics {},
+            trackColor = palette.raised,
+        )
+        if (isFinished) {
+            Finished(lesson, next, onNext, onClose)
+        } else {
+            val step = lesson.steps[index]
+            key(index) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(step.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                    FeltText(step.text)
+                    StepBody(step, onSolved = { reached = maxOf(reached, index + 1) })
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (index > 0) SideButton("Back", { index-- })
+                MainButton(
+                    if (index == lesson.steps.lastIndex) "Finish" else "Next",
+                    onClick = {
+                        reached = maxOf(reached, index + 1)
+                        if (index == lesson.steps.lastIndex) {
+                            isFinished = true
+                            onFinished()
+                        } else {
+                            index++
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = step is ReadStep || reached > index,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Finished(lesson: Lesson, next: Lesson?, onNext: () -> Unit, onClose: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text(
+            "Lesson done",
+            Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Center,
+        )
+        FeltText("You've finished \"${lesson.title}\".", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        if (next != null) MainButton("Next: ${next.title}", onNext, Modifier.fillMaxWidth())
+        SideButton("Back to all lessons", onClose, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun StepBody(step: LessonStep, onSolved: () -> Unit) {
+    when (step) {
+        is ReadStep -> step.figure?.let { FigureView(it) }
+        is FindStep -> Find(step, onSolved)
+        is CountStep -> Count(step, onSolved)
+        is DiscardStep -> Discard(step, onSolved)
+        is PlayStep -> Play(step, onSolved)
+        is QuizStep -> Quiz(step, onSolved)
+    }
+}
+
+/** How an answer went. */
+@Composable
+private fun Reply(title: String, text: String, isRight: Boolean) {
+    Paper(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        PaperText(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isRight) palette.good else palette.caution,
+        )
+        PaperText(text)
+    }
+}
+
+@Composable
+private fun Find(step: FindStep, onSolved: () -> Unit) {
+    var selected by remember { mutableStateOf(emptySet<Card>()) }
+    var found by remember { mutableStateOf(emptyList<Set<Card>>()) }
+    var isWrong by remember { mutableStateOf(false) }
+    val isSolved = found.size == step.answers.size
+
+    CardRow(
+        step.cards,
+        starter = step.starter,
+        markOf = { card ->
+            when {
+                isSolved && step.answers.size == 1 && card in found.first() -> CardMark.ANSWER
+                card in selected -> CardMark.SELECTED
+                else -> CardMark.NONE
+            }
+        },
+        onTap = { card ->
+            if (!isSolved) {
+                selected = if (card in selected) selected - card else selected + card
+                isWrong = false
+            }
+        },
+    )
+    if (step.answers.size > 1) {
+        FeltText("Found ${found.size} of ${step.answers.size}", style = MaterialTheme.typography.titleMedium)
+        for (cards in found) FeltText(cards.sortedWith(Card.ByRank).joinToString(" "))
+    }
+    when {
+        isSolved -> Reply("That's it", step.success, isRight = true)
+        isWrong && selected in found ->
+            Reply("Already found", "You have that one. Look for a different set.", isRight = false)
+        isWrong -> Reply("Not that one", step.hint, isRight = false)
+    }
+    if (!isSolved) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MainButton(
+                "Check",
+                onClick = {
+                    if (selected in step.answers && selected !in found) {
+                        found = found + listOf(selected)
+                        selected = emptySet()
+                        if (found.size == step.answers.size) onSolved()
+                    } else {
+                        isWrong = true
+                    }
+                },
+                enabled = selected.isNotEmpty(),
+            )
+            if (isWrong) {
+                SideButton("Show me", {
+                    found = step.answers
+                    selected = emptySet()
+                    onSolved()
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Count(step: CountStep, onSolved: () -> Unit) {
+    var guess by rememberSaveable { mutableStateOf<Int?>(null) }
+    val total = remember { HandScorer.score(step.hand, step.starter, step.isCrib).total }
+    when (val said = guess) {
+        null -> {
+            CardRow(step.hand, starter = step.starter)
+            ScorePad({
+                guess = it
+                onSolved()
+            })
+        }
+        else -> {
+            Reply(
+                if (said == total) "$total is right" else "You said $said. It's $total.",
+                step.explanation,
+                isRight = said == total,
+            )
+            CountBreakdown(step.hand, step.starter, step.isCrib)
+        }
+    }
+}
+
+@Composable
+private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
+    var selected by remember { mutableStateOf(emptyList<Card>()) }
+    var isDone by remember { mutableStateOf(false) }
+    FeltText(
+        if (step.isDealer) "You deal, so this is your crib." else "The computer deals, so this is their crib.",
+        color = palette.onTableSoft,
+    )
+    CardRow(
+        step.hand,
+        markOf = { card ->
+            when {
+                isDone && card in step.best -> CardMark.ANSWER
+                card in selected -> CardMark.SELECTED
+                else -> CardMark.NONE
+            }
+        },
+        onTap = { card ->
+            if (!isDone) selected = if (card in selected) selected - card else selected.takeLast(1) + card
+        },
+    )
+    if (isDone) {
+        val isRight = selected.toSet() == step.best
+        val best = step.best.sortedWith(Card.ByRank).joinToString(" and ")
+        Reply(if (isRight) "Good toss" else "Better: toss $best", step.explanation, isRight)
+    } else {
+        MainButton(
+            "Toss these two",
+            onClick = {
+                isDone = true
+                onSolved()
+            },
+            enabled = selected.size == 2,
+        )
+    }
+}
+
+@Composable
+private fun Play(step: PlayStep, onSolved: () -> Unit) {
+    var selected by remember { mutableStateOf<Card?>(null) }
+    var isWrong by remember { mutableStateOf(false) }
+    var isDone by remember { mutableStateOf(false) }
+    val count = step.sequence.sumOf { it.card.rank.value }
+
+    if (step.sequence.isEmpty()) {
+        FeltText("Nothing has been played yet. It's your lead.", color = palette.onTableSoft)
+    } else {
+        PlaySequence(step.sequence)
+        FeltText("The count is $count.", style = MaterialTheme.typography.titleMedium)
+    }
+    FeltText("Your cards", color = palette.onTableSoft)
+    CardRow(
+        step.hand,
+        slots = maxOf(step.hand.size, 4),
+        markOf = { card ->
+            when {
+                isDone && card in step.answers -> CardMark.ANSWER
+                card == selected -> CardMark.SELECTED
+                count + card.rank.value > 31 -> CardMark.FADED
+                else -> CardMark.NONE
+            }
+        },
+        onTap = { card ->
+            if (!isDone) {
+                selected = card
+                isWrong = false
+            }
+        },
+    )
+    when {
+        isDone -> Reply(
+            if (selected in step.answers) "Good play" else "This is the one",
+            step.explanation,
+            isRight = true,
+        )
+        isWrong -> Reply("Try another", step.hint, isRight = false)
+    }
+    if (!isDone) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MainButton(
+                selected?.let { "Play $it to make ${count + it.rank.value}" } ?: "Choose a card",
+                onClick = {
+                    if (selected in step.answers) {
+                        isDone = true
+                        onSolved()
+                    } else {
+                        isWrong = true
+                    }
+                },
+                enabled = selected != null,
+            )
+            if (isWrong) {
+                SideButton("Show me", {
+                    selected = null
+                    isDone = true
+                    onSolved()
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
+    var wrong by remember { mutableStateOf(emptySet<Int>()) }
+    var isDone by remember { mutableStateOf(false) }
+    step.figure?.let { FigureView(it) }
+    step.options.forEachIndexed { i, option ->
+        val isAnswer = isDone && i == step.answer
+        Surface(
+            onClick = {
+                if (i == step.answer) {
+                    isDone = true
+                    onSolved()
+                } else {
+                    wrong = wrong + i
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isDone && i !in wrong,
+            shape = MaterialTheme.shapes.medium,
+            color = if (isAnswer) palette.action else palette.raised,
+            contentColor = when {
+                isAnswer -> palette.onAction
+                i in wrong || isDone -> palette.onTableSoft
+                else -> palette.onTable
+            },
+        ) {
+            Text(option, Modifier.padding(16.dp, 14.dp), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+    when {
+        isDone -> Reply("That's right", step.explanation, isRight = true)
+        wrong.isNotEmpty() -> FeltText("Not quite. Have another go.")
+    }
+}

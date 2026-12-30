@@ -20,7 +20,7 @@ class CoachTest {
 
     @Test
     fun `play hints are legal and following them is best`() {
-        playPositions(PLAYS, Random(2)).forEach { view ->
+        playPositions(PLAYS, Random(2)).toList().parallelStream().forEach { view ->
             val hint = Coach.playHint(view)
             assertTrue(hint.cards.single() in view.playable, "$hint for $view")
             assertReadable(hint.title, hint.text)
@@ -46,7 +46,7 @@ class CoachTest {
 
     @Test
     fun `corrections to a play name a card of another rank that could be played`() {
-        playPositions(PLAYS, Random(4)).forEach { view ->
+        playPositions(PLAYS, Random(4)).toList().parallelStream().forEach { view ->
             val played = view.playable.last()
             val feedback = Coach.playFeedback(view, played)
             assertReadable(feedback.title, feedback.text)
@@ -54,7 +54,7 @@ class CoachTest {
                 Verdict.BEST -> assertTrue(feedback.better.isEmpty())
                 else -> {
                     assertTrue(feedback.better.single().let { it in view.playable && it.rank != played.rank })
-                    val ending = Regex("(better on average|wins the game)\\.$")
+                    val ending = Regex("(better on average|wins the game|games in 100)\\.$")
                     assertTrue(ending.containsMatchIn(feedback.text), feedback.text)
                 }
             }

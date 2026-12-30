@@ -2,6 +2,7 @@ package app.cribbagecoach.ai
 
 import app.cribbagecoach.coach.computerPlayers
 import app.cribbagecoach.coach.stepsFrom
+import app.cribbagecoach.coach.tossAt
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.GameEngine
@@ -37,6 +38,18 @@ class WinTableTest {
     @Test
     fun `the first deal is worth about six games in a hundred`() {
         assertEquals(0.56, WinTable.chance(0, 0, isDealer = true), absoluteTolerance = 0.01)
+    }
+
+    @Test
+    fun `a point is worth something in a close game and nothing in one that is decided`() {
+        fun worth(points: Double, you: Int, computer: Int) =
+            WinTable.worth(points, tossAt(you, computer, "2S 5H 7D 9C 10C JD"))
+        assertEquals(0.02, worth(1.0, you = 0, computer = 0), absoluteTolerance = 0.005)
+        assertTrue(worth(1.0, you = 80, computer = 80) > worth(1.0, you = 20, computer = 20))
+        assertEquals(0.0, worth(5.0, you = 20, computer = 95), absoluteTolerance = 0.001)
+
+        val aboutTwo = (worth(1.0, you = 80, computer = 80) + worth(2.0, you = 80, computer = 80)) / 2
+        assertEquals(aboutTwo, worth(1.5, you = 80, computer = 80), absoluteTolerance = 1e-9)
     }
 
     @Test

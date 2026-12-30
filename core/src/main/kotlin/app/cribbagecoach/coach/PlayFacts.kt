@@ -65,6 +65,11 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         return "The computer needs ${points(GAME_POINTS - view.opponentScore)} to win, and $chance."
     }
 
+    /** That no reply to this card would do that, when some reply to another card would. */
+    fun nothingFatal(outlook: CardOutlook): String? =
+        "Nothing it could play on ${outlook.card} is enough."
+            .takeIf { outlook.fatalReplies.isEmpty() && all.any { it.fatalReplies.isNotEmpty() } }
+
     fun safeLead(outlook: CardOutlook): String? =
         "${outlook.card} is a safe lead: the computer cannot make 15 on a 4 or lower."
             .takeIf { view.sequence.isEmpty() && !outlook.isAlone && outlook.count <= LOW_CARD }
@@ -94,17 +99,28 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
     }
 
     /** For a card that scores more straight away than this one but is no better in the end. */
-    fun passedUp(outlook: CardOutlook): String? {
-        val showy = all.maxBy { it.pointsNow }
-        if (showy.pointsNow <= outlook.pointsNow) return null
-        val risk = showy.threats.maxByOrNull { it.value }
+    fun passedUp(outlook: CardOutlook): String? = showier(outlook)?.let { showy ->
         val drawback = when {
             showy.net >= outlook.net -> "but this comes out about even in the end"
-            risk != null && risk.value >= BIG_REPLY ->
-                "but then ${risk.key.one} would give the computer ${risk.value} (${showy.pegsFor(risk.key).asReason()})"
-            else -> "but this comes out ahead over the rest of the play"
+            else -> bigReply(showy) ?: "but this comes out ahead over the rest of the play"
         }
-        return "${showy.card} would score ${points(showy.pointsNow)} now, $drawback."
+        wouldScore(showy, drawback)
+    }
+
+    /** The same if the reply is what is wrong with it, whatever the averages say. */
+    fun trap(outlook: CardOutlook): String? =
+        showier(outlook)?.let { showy -> bigReply(showy)?.let { wouldScore(showy, it) } }
+
+    private fun showier(outlook: CardOutlook): CardOutlook? =
+        all.maxBy { it.pointsNow }.takeIf { it.pointsNow > outlook.pointsNow }
+
+    private fun wouldScore(showy: CardOutlook, drawback: String): String =
+        "${showy.card} would score ${points(showy.pointsNow)} now, $drawback."
+
+    private fun bigReply(showy: CardOutlook): String? {
+        val (rank, worth) = showy.threats.maxByOrNull { it.value } ?: return null
+        return "but then ${rank.one} would give the computer $worth (${showy.pegsFor(rank).asReason()})"
+            .takeIf { worth >= BIG_REPLY }
     }
 
     fun savedFive(outlook: CardOutlook): String? =
@@ -118,19 +134,20 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
     fun tenCardThreat(outlook: CardOutlook): String =
         "${outlook.card} leaves the count at ${outlook.count}, and then $ANY_TEN_CARD makes ${outlook.count + 10}."
 
-    fun fewThreats(outlook: CardOutlook): String? {
+    fun fewThreats(outlook: CardOutlook): String? = when {
+        outlook.replies.isEmpty() || outlook.replies.keys == outlook.threats.keys -> null
+        outlook.threats.isEmpty() && highCount(outlook) != null -> null
+        outlook.threats.isEmpty() ->
+            "After ${outlook.card}, nothing the computer could play next makes 15, 31, a pair or a run."
+        outlook.threats.size <= 2 ->
+            "After ${outlook.card}, the computer's next card scores only if it is ${scorers(outlook)}."
+        else -> fewestThreats(outlook)
+    }
+
+    fun fewestThreats(outlook: CardOutlook): String? {
         val others = all.filter { it.card.rank != outlook.card.rank }
-        return when {
-            outlook.replies.isEmpty() || outlook.replies.keys == outlook.threats.keys -> null
-            outlook.threats.isEmpty() && highCount(outlook) != null -> null
-            outlook.threats.isEmpty() ->
-                "After ${outlook.card}, nothing the computer could play next makes 15, 31, a pair or a run."
-            outlook.threats.size <= 2 ->
-                "After ${outlook.card}, the computer's next card scores only if it is ${scorers(outlook)}."
-            others.isNotEmpty() && others.all { it.danger > outlook.danger } ->
-                "Fewer cards score for the computer after ${outlook.card} than after anything else you could play."
-            else -> null
-        }
+        return "Fewer cards score for the computer after ${outlook.card} than after anything else you could play."
+            .takeIf { others.isNotEmpty() && others.all { it.danger > outlook.danger } }
     }
 
     /** "a 2 (makes 15, for 2) or a 5 (a run, 3-4-5-6 in any order, for 4)" */
@@ -140,10 +157,13 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
             .map { (reason, ranks) -> "${oneOf(ranks)} ($reason)" }
             .joined("or")
 
-    /** The replies that would cost the most, if any of them is worth at least [worth] points. */
+    /**
+     * The replies that would cost the most, if any of them is worth at least [worth] points. Null when
+     * one could win the game, because [gameAtStake] says so.
+     */
     fun risk(outlook: CardOutlook, worth: Int): String? {
         val most = outlook.threats.values.maxOrNull() ?: return null
-        if (most < worth) return null
+        if (most < worth || outlook.fatalReplies.isNotEmpty()) return null
         val ranks = outlook.threats.filterValues { it == most }.keys
         val names = if (ranks == setOf(outlook.card.rank)) "another ${outlook.card.rank.short}" else oneOf(ranks)
         val reason = ranks.map { outlook.pegsFor(it).asReason() }.distinct().singleOrNull()?.let { " ($it)" }.orEmpty()

@@ -18,6 +18,16 @@ enum class Verdict {
     COSTLY,
 }
 
+/** Average points given up that still count as [Verdict.BEST]. */
+internal const val TOO_CLOSE_TO_MATTER = 0.4
+
+/** Judges what a move gives up, against the most that still counts as [Verdict.BEST] and [Verdict.FINE]. */
+internal fun verdictOn(cost: Double, best: Double, fine: Double): Verdict = when {
+    cost <= best -> Verdict.BEST
+    cost <= fine -> Verdict.FINE
+    else -> Verdict.COSTLY
+}
+
 /** A comment after a move. */
 @Serializable
 data class Feedback(

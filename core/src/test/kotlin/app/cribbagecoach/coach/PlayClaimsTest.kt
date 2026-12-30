@@ -1,10 +1,13 @@
 package app.cribbagecoach.coach
 
+import app.cribbagecoach.ai.Odds
 import app.cribbagecoach.ai.PlayAnalyzer
+import app.cribbagecoach.ai.WinAnalyzer
 import app.cribbagecoach.ai.hiddenCards
 import app.cribbagecoach.rules.COUNT_LIMIT
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.GAME_POINTS
+import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PegKind
 import app.cribbagecoach.rules.PegScorer
 import app.cribbagecoach.rules.PlayedCard
@@ -30,23 +33,51 @@ class PlayClaimsTest {
 
     @Test
     fun `hints are true`() {
-        playPositions(POSITIONS, Random(21)).forEach { view ->
+        playPositions(POSITIONS, Random(21)).filterNot { it.isLateInTheGame }.forEach { view ->
             val hint = Coach.playHint(view)
-            check(view, hint.cards.single(), hint.text)
+            check(view, hint.cards.single(), hint.cards, hint.text)
         }
     }
 
     @Test
     fun `feedback is true`() {
         val random = Random(22)
-        playPositions(POSITIONS, random).forEach { view ->
+        playPositions(POSITIONS, random).filterNot { it.isLateInTheGame }.forEach { view ->
             val played = view.playable.random(random)
-            check(view, played, Coach.playFeedback(view, played).text)
+            val feedback = Coach.playFeedback(view, played)
+            check(view, played, feedback.better, feedback.text)
         }
     }
 
-    /** [card] is the one the text is about, unless a sentence names another. */
-    private fun check(view: PlayerView, card: Card, text: String) {
+    @Test
+    fun `what is said near the end of a game is true`() {
+        val views = lateChoices(LATE_GAMES, seed = 41, ::computerPlayers) +
+            lateChoices(LATE_GAMES, seed = 42_000, ::randomPlayers)
+        views.filter { it.starter != null }.parallelStream().forEach { view ->
+            val study = Coach.study(view)
+            val odds = WinAnalyzer.plays(view)
+            val hint = study.hint()
+            assertReadable(hint.title, hint.text)
+            check(view, hint.cards.single(), hint.cards, hint.text, odds)
+            for (played in view.playable) {
+                val feedback = study.feedback(listOf(played))
+                assertReadable(feedback.title, feedback.text)
+                check(view, played, feedback.better, feedback.text, odds)
+            }
+        }
+    }
+
+    /**
+     * [card] is the one the text is about, unless a sentence names another. [better] is the one to have
+     * laid if it was not the best. Near the end of a game there are [odds] too.
+     */
+    private fun check(
+        view: PlayerView,
+        card: Card,
+        better: Set<Card>,
+        text: String,
+        odds: Map<Rank, Odds>? = null,
+    ) {
         val spoken = Spoken(text, "$card on $view")
         val isLastCard = view.hand.size == 1
 
@@ -77,6 +108,13 @@ class PlayClaimsTest {
         fun lastCardPoint(on: Card): Int {
             val isLast = !canAnswer(on) && (view.hand - on).none { countOn(on, it) <= COUNT_LIMIT }
             return if (isLast && countOn(on) < COUNT_LIMIT) 1 else 0
+        }
+
+        val late = odds?.let {
+            val best = better.singleOrNull() ?: card
+            LateChoice(view, it.getValue(card.rank), it.getValue(best.rank), it.values) { named ->
+                it.getValue(cardsIn(named).single().rank)
+            }
         }
 
         val options by lazy { PlayAnalyzer.analyze(view) }
@@ -192,6 +230,9 @@ class PlayClaimsTest {
         spoken.claim("to win, and nothing it could play on ($CARD)") { (named) ->
             winners(cardsIn(named).single()).isEmpty()
         }
+        spoken.claim("Nothing it could play on ($CARD) is enough") { (named) ->
+            winners(cardsIn(named).single()).isEmpty() && view.playable.any { winners(it).isNotEmpty() }
+        }
         spoken.claim("to win, and many cards on ($CARD)") { (named) -> winners(cardsIn(named).single()).size > 4 }
         spoken.claim("to win, and (an? [^.]*|any [^.]*) on ($CARD)") { (ranks, named) ->
             winners(cardsIn(named).single()) == ranksIn(ranks)
@@ -244,7 +285,17 @@ class PlayClaimsTest {
             earned.getValue(card) == earned.getValue(nets.maxBy { it.value }.key)
         }
         spoken.claim("($CARD) comes out ahead") { (named) -> net(cardsIn(named).single()) == nets.values.max() }
-        spoken.claim("little to choose between your cards") { nets.values.max() - nets.values.min() <= 0.4 }
+        spoken.claim("little to choose between your cards") {
+            if (late == null) nets.values.max() - nets.values.min() <= 0.4
+            else late.all.maxOf { it.win } - late.all.minOf { it.win } <= 0.025
+        }
+        spoken.claim("($CARD) would do about as well") { (named) -> late!!.isNoBetter(named) }
+        spoken.claim(
+            "($CARD) is worth about (\\d+|half a) points? more on average, but wins hardly any more games",
+        ) { (named, points) ->
+            val gain = net(cardsIn(named).single()) - net(card)
+            abs(gain - (points.toDoubleOrNull() ?: 0.5)) <= 0.5 && late!!.isNoBetter(named)
+        }
         spoken.claim("($CARD) comes out about even with ($CARD)") { (named, other) ->
             net(cardsIn(other).single()) - net(cardsIn(named).single()) <= 0.4
         }
@@ -258,8 +309,13 @@ class PlayClaimsTest {
         spoken.claim("Small cards like ($CARD) are worth saving") { (named) ->
             cardsIn(named).single() == card && card.rank.value <= 4
         }
+        late?.let { spoken.claimRace(it, leastCount = HandScorer.points(view.fourKept(), view.starter)) }
         spoken.assertAllChecked()
     }
+
+    /** The cards that will be counted: those in hand and those already laid. */
+    private fun PlayerView.fourKept(): List<Card> =
+        hand + (finished.flatten() + sequence).filter { it.seat == seat }.map { it.card }
 
     /** Each count this hand at which it was the computer's turn, with cards left, and it laid nothing. */
     private fun PlayerView.countsPassed(): List<Int> =
@@ -418,5 +474,6 @@ class PlayClaimsTest {
 
     private companion object {
         const val POSITIONS = 4_000
+        const val LATE_GAMES = 400
     }
 }

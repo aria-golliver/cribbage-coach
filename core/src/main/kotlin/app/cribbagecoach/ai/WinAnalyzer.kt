@@ -3,7 +3,6 @@ package app.cribbagecoach.ai
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
-import app.cribbagecoach.rules.Seat
 import kotlin.random.Random
 
 /**
@@ -115,6 +114,3 @@ private class Line(private val view: PlayerView, private val first: Rank? = null
         }
     }
 }
-
-private fun PlayerView.laidBy(seat: Seat): List<Card> =
-    (finished.flatten() + sequence).filter { it.seat == seat }.map { it.card }

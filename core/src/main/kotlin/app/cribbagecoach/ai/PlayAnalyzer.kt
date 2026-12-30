@@ -74,7 +74,7 @@ object PlayAnalyzer {
      */
     private fun forEachOpponentHand(view: PlayerView, visit: (hand: IntArray, weight: Double) -> Unit) {
         val available = countByRank(view.hiddenCards())
-        val shown = view.playedByOpponent()
+        val shown = view.laidBy(view.seat.other).map { it.rank }
         val hand = IntArray(ORDERS)
         fun fill(order: Int, cardsLeft: Int, waysToDeal: Double) {
             if (cardsLeft == 0) return visit(hand, waysToDeal * chanceOfKeeping(shown, hand))
@@ -104,7 +104,4 @@ object PlayAnalyzer {
         repeat(ranks.count { it == Rank.FIVE }) { chance *= 0.65 }
         return chance
     }
-
-    private fun PlayerView.playedByOpponent(): List<Rank> =
-        (finished.flatten() + sequence).filter { it.seat != seat }.map { it.card.rank }
 }

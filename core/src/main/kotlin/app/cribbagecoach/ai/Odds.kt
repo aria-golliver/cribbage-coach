@@ -35,8 +35,16 @@ class Odds internal constructor(private val isDealer: Boolean) {
 
     fun lost(stage: Stage): Double = theirs[stage.ordinal] / games
 
+    /** The scores after this hand, on average, if all of it is counted. */
+    val score: Double get() = scores / games
+    val opponentScore: Double get() = opponentScores / games
+    private var scores = 0.0
+    private var opponentScores = 0.0
+
     /** Adds one way that the hand could go, from the two scores after the play. */
     internal fun add(weight: Double, me: Int, opponent: Int, myHand: Int, opponentHand: Int, crib: Int) {
+        scores += weight * (me + myHand + if (isDealer) crib else 0)
+        opponentScores += weight * (opponent + opponentHand + if (isDealer) 0 else crib)
         if (isDealer) race(weight, me, opponent, myHand, opponentHand, crib)
         else race(weight, opponent, me, opponentHand, myHand, crib)
     }

@@ -1,6 +1,7 @@
 package app.cribbagecoach.ai
 
 import app.cribbagecoach.rules.GAME_POINTS
+import app.cribbagecoach.rules.PlayerView
 import java.io.DataInputStream
 
 /**
@@ -25,4 +26,14 @@ internal object WinTable {
     /** The chance of winning with [score] against [opponentScore] when the next hand is about to be dealt. */
     fun chance(score: Int, opponentScore: Int, isDealer: Boolean): Double =
         if (isDealer) dealerWins[score][opponentScore] else 1 - dealerWins[opponentScore][score]
+
+    /** What [points] more would add to the chance of winning at the scores in [view]. */
+    fun worth(points: Double, view: PlayerView): Double {
+        fun gain(more: Int) =
+            chance(minOf(view.score + more, GAME_POINTS - 1), view.opponentScore, view.isDealer) -
+                chance(view.score, view.opponentScore, view.isDealer)
+
+        val whole = points.toInt()
+        return gain(whole) + (points - whole) * (gain(whole + 1) - gain(whole))
+    }
 }

@@ -1,8 +1,11 @@
 package app.cribbagecoach.coach
 
 import app.cribbagecoach.ai.DiscardAnalyzer
+import app.cribbagecoach.ai.Odds
+import app.cribbagecoach.ai.WinAnalyzer
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
+import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
 import kotlin.math.abs
@@ -31,12 +34,47 @@ class DiscardClaimsTest {
         }
     }
 
-    private fun check(view: PlayerView, toss: Set<Card>, better: Set<Card>, text: String) {
-        val spoken = Spoken(text, view.hand)
+    @Test
+    fun `what is said near the end of a game is true`() {
+        val views = lateChoices(LATE_GAMES, seed = 31, ::computerPlayers) +
+            lateChoices(LATE_GAMES, seed = 32_000, ::randomPlayers)
+        views.filter { it.starter == null }.parallelStream().forEach { view ->
+            val study = Coach.study(view)
+            val odds = WinAnalyzer.tosses(view)
+            val hint = study.hint()
+            assertReadable(hint.title, hint.text)
+            check(view, hint.cards, hint.cards, hint.text, odds)
+            for (toss in view.hand.chunked(2) + listOf(view.hand.drop(1).take(2))) {
+                val feedback = study.feedback(toss)
+                assertReadable(feedback.title, feedback.text)
+                check(view, toss.toSet(), feedback.better, feedback.text, odds)
+            }
+        }
+    }
+
+    /**
+     * [toss] is what the text is about, and [better] the toss to have made if it was not the best.
+     * Near the end of a game there are [odds] too.
+     */
+    private fun check(
+        view: PlayerView,
+        toss: Set<Card>,
+        better: Set<Card>,
+        text: String,
+        odds: Map<Set<Card>, Odds>? = null,
+    ) {
+        val spoken = Spoken(text, "$toss on $view")
         val keep = view.hand - toss
         val options = DiscardAnalyzer.analyze(view.hand, view.isDealer).associateBy { it.toss.toSet() }
         val chosen = options.getValue(toss)
         fun option(cards: String) = options.getValue(cardsIn(cards).toSet())
+        fun counts(keep: List<Card>) = (FullDeck - view.hand.toSet()).map { HandScorer.points(keep, it) }
+
+        val late = odds?.let {
+            LateChoice(view, it.getValue(toss), it.getValue(better.ifEmpty { toss }), it.values) { cards ->
+                it.getValue(cardsIn(cards).toSet())
+            }
+        }
 
         assertTrue(view.hand.containsAll(cardsIn(text)), "$text\n$view")
         spoken.claim("crib is yours|your crib|Your crib") { view.isDealer }
@@ -77,7 +115,7 @@ class DiscardClaimsTest {
         spoken.claim("ossing ($CARDS) keeps (\\d+)[^.]* (?:instead of (\\d+)|in your hand)") { (cards, points, mine) ->
             held(view.hand - cardsIn(cards).toSet()) == points.toInt() && held(keep) == (mine.toIntOrNull() ?: 0)
         }
-        spoken.claim("about (\\d+|half a) points?") { (points) ->
+        spoken.claim("about (\\d+|half a) points? on average") { (points) ->
             val cost = options.getValue(better).net - chosen.net
             abs(cost - (points.toDoubleOrNull() ?: 0.5)) <= 0.5
         }
@@ -90,7 +128,14 @@ class DiscardClaimsTest {
         ) { (cards) ->
             option(cards).averageHand > chosen.averageHand && option(cards).net <= chosen.net
         }
-        spoken.claim("ossing ($CARDS) would do about as well") { (cards) -> option(cards).net - chosen.net <= 0.4 }
+        spoken.claim("ossing ($CARDS) would do about as well") { (cards) ->
+            late?.isNoBetter(cards) ?: (option(cards).net - chosen.net <= 0.4)
+        }
+        spoken.claim(
+            "ossing ($CARDS) is worth about (\\d+|half a) points? more on average, but wins hardly any more games",
+        ) { (cards, points) ->
+            abs(option(cards).net - chosen.net - (points.toDoubleOrNull() ?: 0.5)) <= 0.5 && late!!.isNoBetter(cards)
+        }
         spoken.claim("ossing ($CARDS) keeps a hand that gets more help") { (cards) ->
             option(cards).averageHand > chosen.averageHand && option(cards).pointsNow <= chosen.pointsNow
         }
@@ -107,6 +152,22 @@ class DiscardClaimsTest {
         spoken.claim("($CARD) will also be easy to play later") { (card) ->
             cardsIn(card).single().let { it in keep && it.rank.value <= 4 }
         }
+
+        /** How many starters bring the four cards kept to 121. */
+        fun enough(choice: String) =
+            counts(view.hand - cardsIn(choice).toSet().ifEmpty { toss }).count { it >= GAME_POINTS - view.score }
+        spoken.claim(
+            "($CHOICE) keeps (\\d+) or more (?:whatever|with (\\d+) of the 46 starters)",
+        ) { (named, points, often) ->
+            points.toInt() == GAME_POINTS - view.score && enough(named) == (often.toIntOrNull() ?: 46)
+        }
+        spoken.claim(", and ($CHOICE) with (?:only (\\d+)|none)") { (named, often) ->
+            enough(named) == (often.toIntOrNull() ?: 0)
+        }
+        spoken.claim("Nothing else you could keep gets there as often") {
+            options.keys.filter { it != toss }.all { enough(it.joinToString(" ")) < enough("") }
+        }
+        late?.let { spoken.claimRace(it, leastCount = counts(keep).min()) }
         spoken.assertAllChecked()
     }
 
@@ -116,5 +177,6 @@ class DiscardClaimsTest {
 
     private companion object {
         const val POSITIONS = 4_000
+        const val LATE_GAMES = 600
     }
 }

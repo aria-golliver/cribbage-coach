@@ -21,6 +21,10 @@ internal class Playout(private val view: PlayerView) {
     var replyPoints = 0
         private set
 
+    /** What each side has pegged. The hand stops as soon as one of them has won, so they never both have. */
+    val myPoints: Int get() = me.points
+    val opponentPoints: Int get() = opponent.points
+
     /**
      * My points less the opponent's. Mine stop counting once I have won. Theirs do not, so a card
      * that lets them win still looks as costly as it is.
@@ -34,18 +38,33 @@ internal class Playout(private val view: PlayerView) {
     fun run(opponentHand: IntArray, first: Int) {
         reset(opponentHand)
         lay(first, me, opponent)
-        var last = me
-        var mover = nextToPlay(me, opponent)
+        playOn(last = me)
+    }
+
+    /** Plays a hand from the lead, which whoever does not deal makes, until it or the game is over. */
+    fun runFromLead(opponentHand: IntArray) {
+        reset(opponentHand)
+        val leader = if (view.isDealer) opponent else me
+        lay(choose(leader, otherThan(leader), alone = false), leader, otherThan(leader))
+        playOn(last = leader)
+    }
+
+    /** Finishes the hand after a card from [last]. */
+    private fun playOn(last: Side) {
+        var before = last
+        var mover = nextToPlay(before, otherThan(before))
         var isReply = mover === opponent && !pile.isEmpty
         while (mover != null && !gameOver) {
-            val other = if (mover === me) opponent else me
-            lay(choose(mover, other, alone = mover === last && !pile.isEmpty), mover, other)
+            val other = otherThan(mover)
+            lay(choose(mover, other, alone = mover === before && !pile.isEmpty), mover, other)
             if (isReply) replyPoints = opponent.points
             isReply = false
-            last = mover
+            before = mover
             mover = nextToPlay(mover, other)
         }
     }
+
+    private fun otherThan(side: Side): Side = if (side === me) opponent else me
 
     private fun reset(opponentHand: IntArray) {
         pile.clear()

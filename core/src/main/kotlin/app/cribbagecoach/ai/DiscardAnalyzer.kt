@@ -3,6 +3,8 @@ package app.cribbagecoach.ai
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.rules.Rank
+import app.cribbagecoach.rules.Suit
 
 /** One way to split six cards into a hand and two for the crib. */
 data class DiscardOption(
@@ -31,6 +33,31 @@ object DiscardAnalyzer {
             .flatMap { i -> (i + 1 until hand.size).map { j -> listOf(hand[i], hand[j]) } }
             .map { toss -> evaluate(hand - toss.toSet(), toss, starters, isDealer) }
             .sortedByDescending { it.net }
+    }
+
+    /** The toss that [analyze] puts first, without the rest of its findings, for code that splits many hands. */
+    fun bestToss(hand: List<Card>, isDealer: Boolean): List<Card> {
+        val ranks = IntArray(ORDERS) { Suit.entries.size }
+        val suits = IntArray(Suit.entries.size) { Rank.entries.size }
+        for (card in hand) {
+            ranks[card.rank.order]--
+            suits[card.suit.ordinal]--
+        }
+        val starters = suits.sum()
+
+        var best = emptyList<Card>()
+        var bestNet = Double.NEGATIVE_INFINITY
+        for (i in hand.indices) for (j in i + 1 until hand.size) {
+            val keep = hand.filterIndexed { k, _ -> k != i && k != j }
+            val averageHand = HandTotals(keep).over(ranks, suits).toDouble() / starters
+            val averageCrib = CribAverages.of(hand[i].rank, hand[j].rank, ownCrib = isDealer)
+            val net = if (isDealer) averageHand + averageCrib else averageHand - averageCrib
+            if (net > bestNet) {
+                best = listOf(hand[i], hand[j])
+                bestNet = net
+            }
+        }
+        return best
     }
 
     private fun evaluate(

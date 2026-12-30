@@ -25,6 +25,16 @@ class DiscardAnalyzerTest {
     }
 
     @Test
+    fun `the quick way finds the same toss`() {
+        repeat(5_000) { seed ->
+            val hand = FullDeck.shuffled(Random(seed)).take(6)
+            for (isDealer in listOf(true, false)) {
+                assertEquals(tossed(hand, isDealer), DiscardAnalyzer.bestToss(hand, isDealer), "$hand")
+            }
+        }
+    }
+
+    @Test
     fun `the averages describe the hand`() {
         val best = DiscardAnalyzer.analyze(cardsOf("5H 5D 5S JC 2D 9H"), isDealer = false).first()
         assertEquals(cardsOf("5H 5D 5S JC"), best.keep)

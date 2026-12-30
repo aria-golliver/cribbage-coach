@@ -6,7 +6,6 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.PegItem
 import app.cribbagecoach.rules.PegScorer
-import app.cribbagecoach.rules.PlayedCard
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
 
@@ -82,20 +81,6 @@ internal class CardOutlook(view: PlayerView, option: PlayOption, private val hid
 
     private fun Card.fits(): Boolean = count + rank.value <= COUNT_LIMIT
 }
-
-/**
- * The unseen cards that the computer could still have. When it has said go, or stopped short of 31
- * with cards left, none of those cards would have fitted.
- */
-internal fun PlayerView.hiddenCards(): List<Card> {
-    val stuck = if (opponentSaidGo) finished + listOf(sequence) else finished
-    val mostRoom = stuck.maxOfOrNull { COUNT_LIMIT - countWhenStuck(it) } ?: 0
-    return unseen.filter { it.rank.value > mostRoom }
-}
-
-/** The count after the computer's last card and the one laid on it, if any: it could not play again. */
-private fun PlayerView.countWhenStuck(laid: List<PlayedCard>): Int =
-    laid.take(laid.indexOfLast { it.seat != seat } + 2).sumOf { it.card.rank.value }
 
 /** A [card] ready for the computer's [reply], and what it would peg. */
 internal data class Answer(val reply: Rank, val card: Card, val pegs: List<PegItem>)

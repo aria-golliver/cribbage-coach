@@ -1,11 +1,9 @@
 package app.cribbagecoach.ai
 
-import app.cribbagecoach.rules.COUNT_LIMIT
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PegItem
 import app.cribbagecoach.rules.PegScorer
-import app.cribbagecoach.rules.PlayedCard
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
 import app.cribbagecoach.rules.Suit
@@ -75,10 +73,7 @@ object PlayAnalyzer {
      * weight for how likely it is. There are never more than 1,820.
      */
     private fun forEachOpponentHand(view: PlayerView, visit: (hand: IntArray, weight: Double) -> Unit) {
-        val available = countByRank(view.unseen)
-        val passedUp = roomPassedUp(view)
-        for (order in 1 until ORDERS) if (ValueOf[order] <= passedUp) available[order] = 0
-
+        val available = countByRank(view.hiddenCards())
         val shown = view.playedByOpponent()
         val hand = IntArray(ORDERS)
         fun fill(order: Int, cardsLeft: Int, waysToDeal: Double) {
@@ -108,21 +103,6 @@ object PlayAnalyzer {
         var chance = 1 + 0.7 * points * points
         repeat(ranks.count { it == Rank.FIVE }) { chance *= 0.65 }
         return chance
-    }
-
-    /**
-     * The most room under 31 that the opponent has had to leave unused this hand. Every card they
-     * still hold is worth more than that, or they would have had to play it.
-     */
-    private fun roomPassedUp(view: PlayerView): Int {
-        val stuck = if (view.opponentSaidGo) view.finished + listOf(view.sequence) else view.finished
-        return stuck.maxOfOrNull { COUNT_LIMIT - countWhenStuck(it, view) } ?: 0
-    }
-
-    /** The count when the opponent could play no more: after their last card and the one laid on it. */
-    private fun countWhenStuck(sequence: List<PlayedCard>, view: PlayerView): Int {
-        val lastTheirs = sequence.indexOfLast { it.seat != view.seat }
-        return sequence.take(lastTheirs + 2).sumOf { it.card.rank.value }
     }
 
     private fun PlayerView.playedByOpponent(): List<Rank> =

@@ -4,14 +4,18 @@ import app.cribbagecoach.ai.ComputerPlayer
 import app.cribbagecoach.ai.Level
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
+import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.GameAction
 import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.GameState
+import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.Step
+import app.cribbagecoach.rules.cardsOf
 import app.cribbagecoach.rules.viewFor
+import java.util.stream.IntStream
 import kotlin.random.Random
 
 /** Games between two players who discard and play as the caller decides, one state at a time. */
@@ -81,3 +85,40 @@ fun playStates(count: Int, random: Random): Sequence<GameState> {
 /** What your seat sees in each of [playStates]. */
 fun playPositions(count: Int, random: Random): Sequence<PlayerView> =
     playStates(count, random).map { it.viewFor(Seat.YOU) }
+
+/** Your turn to discard from [hand] at these scores. */
+fun tossAt(you: Int, computer: Int, hand: String, isDealer: Boolean = false) = PlayerView(
+    seat = Seat.YOU,
+    isDealer = isDealer,
+    score = you,
+    opponentScore = computer,
+    hand = cardsOf(hand),
+    tossed = emptyList(),
+    starter = null,
+    sequence = emptyList(),
+    finished = emptyList(),
+    opponentCards = 6,
+    opponentSaidGo = false,
+)
+
+/**
+ * What your seat sees at each of its choices in the last hands of [games] games. They start with one
+ * player on at least 100 points, and [players] play both sides.
+ */
+fun lateChoices(games: Int, seed: Int, players: (Random) -> Players): List<PlayerView> =
+    IntStream.range(seed, seed + games).parallel().mapToObj { gameSeed ->
+        val random = Random(gameSeed)
+        val engine = GameEngine(random)
+        val scores = listOf(random.nextInt(100, GAME_POINTS), random.nextInt(80, GAME_POINTS)).shuffled(random)
+        val deal = engine.newGame(Seat.entries.random(random), FullDeck.shuffled(random))
+            .copy(scores = PerSeat(scores[0], scores[1]))
+        val both = players(random)
+        val choices = engine.stepsFrom(deal, both, both).map { it.state }.filter { it.isYourChoice() }
+        choices.map { it.viewFor(Seat.YOU) }.toList()
+    }.toList().flatten()
+
+private fun GameState.isYourChoice(): Boolean = when (phase) {
+    Phase.DISCARD -> !hasTossed(Seat.YOU)
+    Phase.PLAY -> play?.turn == Seat.YOU && !mustSayGo(Seat.YOU)
+    else -> false
+}

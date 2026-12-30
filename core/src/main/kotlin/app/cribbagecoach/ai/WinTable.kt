@@ -1,0 +1,28 @@
+package app.cribbagecoach.ai
+
+import app.cribbagecoach.rules.GAME_POINTS
+import java.io.DataInputStream
+
+/**
+ * How often each player goes on to win from the start of a hand, at every pair of scores, when both
+ * play as well as the Standard computer. The numbers are simulated: WinTableGenerator in the tests
+ * makes them.
+ */
+internal object WinTable {
+    /** An absolute path, because the release build renames the package but not the file. */
+    const val PATH = "/app/cribbagecoach/ai/win-table.bin"
+
+    /** The file holds ten-thousandths, two bytes each: a row for each score of the dealer, from 0. */
+    const val SCALE = 10_000
+
+    private val dealerWins: List<DoubleArray> by lazy {
+        val file = checkNotNull(WinTable::class.java.getResourceAsStream(PATH)) { "$PATH is missing" }
+        DataInputStream(file.buffered()).use { numbers ->
+            List(GAME_POINTS) { DoubleArray(GAME_POINTS) { numbers.readShort() / SCALE.toDouble() } }
+        }
+    }
+
+    /** The chance of winning with [score] against [opponentScore] when the next hand is about to be dealt. */
+    fun chance(score: Int, opponentScore: Int, isDealer: Boolean): Double =
+        if (isDealer) dealerWins[score][opponentScore] else 1 - dealerWins[opponentScore][score]
+}

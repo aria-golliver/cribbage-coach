@@ -1,35 +1,74 @@
 package app.cribbagecoach
 
 import android.content.SharedPreferences
+import android.util.AtomicFile
 import androidx.core.content.edit
+import androidx.core.util.readText
+import androidx.core.util.writeText
+import app.cribbagecoach.review.GameRecord
+import app.cribbagecoach.review.Practice
 import app.cribbagecoach.session.SavedGame
 import app.cribbagecoach.session.Settings
+import java.io.File
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
-/** Keeps settings, lesson progress and the current game on the device. */
-class Store(private val preferences: SharedPreferences) {
+/**
+ * Keeps settings, progress and games on the device. What can grow has files of its own in [folder], because a change
+ * to one preference rewrites them all.
+ */
+class Store(private val preferences: SharedPreferences, private val folder: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     var settings: Settings
-        get() = read("settings", Settings.serializer()) ?: Settings()
-        set(value) = write("settings", Settings.serializer(), value)
+        get() = decode(preferences.getString("settings", null), Settings.serializer()) ?: Settings()
+        set(value) = preferences.edit { putString("settings", json.encodeToString(Settings.serializer(), value)) }
 
     /** The game in progress, or null when there isn't one. */
     var game: SavedGame?
-        get() = read("game", SavedGame.serializer())
-        set(value) = write("game", SavedGame.serializer(), value)
+        get() = decode(preferences.getString("game", null), SavedGame.serializer())
+        set(value) = preferences.edit {
+            putString("game", value?.let { json.encodeToString(SavedGame.serializer(), it) })
+        }
 
     var finishedLessons: Set<String>
         get() = preferences.getStringSet("lessons", null).orEmpty().toSet()
         set(value) = preferences.edit { putStringSet("lessons", value) }
 
-    private fun <T : Any> read(key: String, serializer: KSerializer<T>): T? {
-        val text = preferences.getString(key, null) ?: return null
-        // Something saved by an incompatible version is dropped rather than crashing the app.
-        return runCatching { json.decodeFromString(serializer, text) }.getOrNull()
+    var practice: Practice
+        get() = read(File(folder, "practice.json"), Practice.serializer()) ?: Practice()
+        set(value) = write(File(folder, "practice.json"), Practice.serializer(), value)
+
+    /** When each of the games that were kept ended, latest first. */
+    val pastGames: List<Long>
+        get() = games.list().orEmpty().mapNotNull { it.removeSuffix(".json").toLongOrNull() }.sortedDescending()
+
+    fun pastGame(endedAt: Long): GameRecord? = read(fileOf(endedAt), GameRecord.serializer())
+
+    /** Keeps a finished game, and lets go of the oldest one once there are too many. */
+    fun keep(game: GameRecord) {
+        write(fileOf(game.endedAt), GameRecord.serializer(), game)
+        for (old in pastGames.drop(GAMES_KEPT)) fileOf(old).delete()
     }
 
-    private fun <T : Any> write(key: String, serializer: KSerializer<T>, value: T?) =
-        preferences.edit { putString(key, value?.let { json.encodeToString(serializer, it) }) }
+    private val games = File(folder, "games")
+    private fun fileOf(endedAt: Long) = File(games, "$endedAt.json")
+
+    private fun <T : Any> read(file: File, serializer: KSerializer<T>): T? =
+        decode(runCatching { AtomicFile(file).readText() }.getOrNull(), serializer)
+
+    /** Without room on the device the change is lost, which is better than the game coming to a stop. */
+    private fun <T : Any> write(file: File, serializer: KSerializer<T>, value: T) {
+        val text = json.encodeToString(serializer, value)
+        runCatching { AtomicFile(file).writeText(text) }
+    }
+
+    /** Something saved by an incompatible version is dropped rather than crashing the app. */
+    private fun <T : Any> decode(text: String?, serializer: KSerializer<T>): T? =
+        text?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
+
+    private companion object {
+        /** Just under a megabyte. */
+        const val GAMES_KEPT = 50
+    }
 }

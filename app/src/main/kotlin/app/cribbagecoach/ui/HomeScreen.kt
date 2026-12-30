@@ -28,14 +28,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.cribbagecoach.review.Round
 import app.cribbagecoach.rules.cardsOf
 
 @Composable
 fun HomeScreen(
     hasGame: Boolean,
     isNewPlayer: Boolean,
+    five: Round?,
     onContinue: () -> Unit,
     onNewGame: () -> Unit,
+    onFive: () -> Unit,
     onLearn: () -> Unit,
     onScoring: () -> Unit,
     onSettings: () -> Unit,
@@ -83,6 +86,7 @@ fun HomeScreen(
                 SideButton("Learn and practice", onLearn, full)
             }
         }
+        if (!isNewPlayer) Entry(TODAYS_FIVE, five.progress(), onClick = onFive)
         Row(full, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SideButton("Scoring chart", onScoring, Modifier.weight(1f))
             SideButton("Settings", onSettings, Modifier.weight(1f))

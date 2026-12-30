@@ -1,6 +1,5 @@
 package app.cribbagecoach.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,21 +12,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.session.TableState
 import app.cribbagecoach.ui.theme.Palette
 
-/** A hint, or a comment on a move. */
-private data class Remark(val title: String, val text: String, val verdict: Verdict?)
+/** What the coach has to say at the table. Only a comment on a move has a [verdict]. */
+private data class Remark(val title: String, val text: String, val verdict: Verdict? = null)
 
 private fun TableState.remark(): Remark? =
-    hint?.let { Remark(it.title, it.text, verdict = null) }
-        ?: feedback?.let { Remark(it.title, it.text, it.verdict) }
+    hint?.let { Remark(it.title, it.text) } ?: feedback?.let { Remark(it.title, it.text, it.verdict) }
 
 /** What has just happened, and under it what the coach makes of it. */
 @Composable
@@ -47,7 +42,7 @@ fun Remarks(table: TableState, isShort: Boolean, log: @Composable () -> Unit) {
 
     CoachSays(
         mood = when (remark?.verdict) {
-            null -> Mood.THINKING
+            null -> if (table.hint == null) Mood.HAPPY else Mood.THINKING
             Verdict.BEST -> Mood.CHEERING
             Verdict.FINE -> Mood.HAPPY
             // Once the move is taken back, she is thinking about it with you.
@@ -57,7 +52,7 @@ fun Remarks(table: TableState, isShort: Boolean, log: @Composable () -> Unit) {
         occasion = remark,
         width = if (isShort) 48.dp else 64.dp,
         beside = log,
-        paper = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.then(if (isOpen) Modifier else unfold),
+        paper = Modifier.announced().then(if (isOpen) Modifier else unfold),
     ) {
         val said = remark ?: return@CoachSays
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

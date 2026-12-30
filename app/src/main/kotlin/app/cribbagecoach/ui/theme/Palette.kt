@@ -17,6 +17,9 @@ object Palette {
     val onTable = Color(0xFF4B3C78)
     val onTableSoft = Color(0xFF6A5B94)
     val suitRedOnTable = Color(0xFFC2255C)
+
+    /** Over the table while a note is in front of it. */
+    val shade = Color(0x99241A45)
     val outline = Color(0xFF8D7DB8)
     val outlineFaint = Color(0xFFDCD0EE)
 

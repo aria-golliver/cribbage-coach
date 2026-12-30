@@ -23,10 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -93,7 +91,7 @@ private fun Progress(done: Float) = LinearProgressIndicator(
 )
 
 @Composable
-fun LessonDoneScreen(lesson: Lesson, next: Lesson?, onNext: () -> Unit, onClose: () -> Unit) {
+fun LessonDoneScreen(lesson: Lesson, next: Lesson?, onNext: (String) -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(lesson.title, onClose)
         Progress(1f)
@@ -109,7 +107,7 @@ fun LessonDoneScreen(lesson: Lesson, next: Lesson?, onNext: () -> Unit, onClose:
                 textAlign = TextAlign.Center,
             )
             TableText("You've finished \"${lesson.title}\".", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            if (next != null) MainButton("Next: ${next.title}", onNext, Modifier.fillMaxWidth())
+            if (next != null) MainButton("Next: ${next.title}", { onNext(next.id) }, Modifier.fillMaxWidth())
             SideButton("Back to all lessons", onClose, Modifier.fillMaxWidth())
         }
     }
@@ -135,7 +133,7 @@ private fun Reply(
     isRight: Boolean,
     mood: Mood = if (isRight) Mood.CHEERING else Mood.SORRY,
 ) {
-    CoachSays(mood, paper = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    CoachSays(mood, paper = Modifier.announced()) {
         PaperText(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -362,6 +360,7 @@ private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
     }
     when {
         isDone -> Reply("That's right", step.explanation, isRight = true)
-        wrong.isNotEmpty() -> CoachSays(Mood.THINKING) { PaperText("Not quite. Have another go.") }
+        wrong.isNotEmpty() ->
+            CoachSays(Mood.THINKING, paper = Modifier.announced()) { PaperText("Not quite. Have another go.") }
     }
 }

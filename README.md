@@ -5,9 +5,12 @@ then the strategy. It works offline and asks for no permissions.
 
 - **Lessons**: short interactive lessons on the rules, then on strategy.
 - **A guided first game**: a real game that explains each stage as you reach it.
-- **Coach**: hints before a move and comments after it, in any game. Turn it off in Settings.
-- **Practice**: endless hands to count and discards to choose.
-- **Two looks**: cute (pastels, and suits with little faces) or classic (green felt). Choose in Settings.
+- **Coach**: a cat who gives hints before a move and comments after it, in any game. When a move is costly the game
+  waits, and you can take it back. Turn her off in Settings.
+- **Review**: after each game, how many of your choices were as good as any, and the three that cost the most. The
+  last 50 games are kept.
+- **Practice**: endless hands to count, discards to choose and cards to play. There are five new questions each day,
+  and your own mistakes come back until you get them right.
 
 ## Install
 
@@ -25,7 +28,7 @@ Open this folder in Android Studio and press Run, or from a terminal with the An
 ./gradlew connectedDebugAndroidTest   # uses the app like a person would; needs an emulator
 ```
 
-The last one erases the app's saved game and settings, so run it on an emulator, not on your phone.
+The last one erases everything the app has saved, so run it on an emulator, not on your phone.
 
 ## Signing
 
@@ -62,16 +65,17 @@ trying it out, but it will not update a copy from anywhere else.
 | Where | What |
 | --- | --- |
 | `core/.../rules` | Cards, scoring and the rules of the game. `GameEngine.apply` turns a state and an action into the next state. |
-| `core/.../ai` | What each discard and each card played is worth on average, and the computer player. |
+| `core/.../ai` | What each discard and each card played is worth on average, how often it wins late in a game, and the computer player. |
 | `core/.../coach` | Explains decisions in words, and guides the first game. |
 | `core/.../lessons` | The lessons and practice hands, as data. |
-| `core/.../session` | Runs a game against the clock: turns, pauses, messages, hints. |
+| `core/.../session` | Runs a game against the clock: turns, pauses, messages, hints, and a record of each choice. |
+| `core/.../review` | What is kept of a finished game, and the practice that follows from it. |
 | `app` | The Compose UI, and saving to the device. |
 
 `core` is plain Kotlin with no Android in it. The computer and the coach only ever see a `PlayerView`,
 which leaves out the other hand, the crib and the deck, so neither can cheat.
 
-The cute look's lettering is [Fredoka](https://github.com/hafontia/Fredoka-One), used under the SIL Open Font
+The lettering is [Fredoka](https://github.com/hafontia/Fredoka-One), used under the SIL Open Font
 License. The license is in `app/src/main/assets/licenses`.
 
 To add a lesson, add it to `Lessons.all`. The tests check every example and answer against the scoring

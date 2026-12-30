@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -40,12 +41,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,13 +65,14 @@ import app.cribbagecoach.session.TableState
 import app.cribbagecoach.session.describe
 import app.cribbagecoach.ui.theme.Palette
 
+/** The table. Once the game is over, the buttons in [whenOver] take the place of the usual ones. */
 @Composable
 fun GameScreen(
     session: GameSession,
-    onNewGame: () -> Unit,
     onScoring: () -> Unit,
     onSettings: () -> Unit,
     onClose: () -> Unit,
+    whenOver: @Composable RowScope.() -> Unit,
 ) {
     val table by session.table.collectAsStateWithLifecycle()
     // The count before stays up until the player is ready to work out their own.
@@ -92,16 +92,20 @@ fun GameScreen(
                     YourHand(table, session::tap)
                 }
                 if (!isAnswering) {
-                    Actions(
-                        table,
-                        onHint = session::askForHint,
-                        onTakeBack = session::takeBack,
-                        onAct = when {
-                            table.scene == Scene.GAME_OVER -> onNewGame
-                            table.asksForCount -> ({ isReady = true })
-                            else -> session::act
-                        },
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (table.game.winner != null && table.action.enabled) {
+                            whenOver()
+                        } else {
+                            if (table.canAskForHint) SideButton("Hint", session::askForHint)
+                            if (table.canTakeBack) SideButton("Take it back", session::takeBack)
+                            MainButton(
+                                table.action.label,
+                                onClick = { if (table.asksForCount) isReady = true else session.act() },
+                                Modifier.weight(1f),
+                                enabled = table.action.enabled,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -139,21 +143,20 @@ private fun ScoreChip(name: String, dealing: String, seat: Seat, table: TableSta
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(10.dp).background(Palette.peg(seat), CircleShape))
-                Text("$score", style = MaterialTheme.typography.titleLarge)
+                OneLine("$score", MaterialTheme.typography.titleLarge)
             }
-            Text(
-                if (isDealer) dealing else name,
-                style = MaterialTheme.typography.labelMedium,
-                color = Palette.onTableSoft,
-                autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize),
-                maxLines = 1,
-            )
+            OneLine(if (isDealer) dealing else name, MaterialTheme.typography.labelMedium, Palette.onTableSoft)
         }
         table.flash?.takeIf { it.seat == seat }?.let {
             key(it.id) { Flash(it, Modifier.align(Alignment.TopCenter)) }
         }
     }
 }
+
+/** Gets smaller rather than longer when there is little room or the text is large. */
+@Composable
+private fun OneLine(text: String, style: TextStyle, color: Color = Color.Unspecified) =
+    Text(text, color = color, style = style, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize), maxLines = 1)
 
 /** Points floating up from the score they were added to. */
 @Composable
@@ -393,7 +396,7 @@ private fun Result(game: GameState, modifier: Modifier = Modifier) {
 @Composable
 private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        modifier.fillMaxWidth().announced(),
         verticalArrangement = Arrangement.Bottom,
     ) {
         lines.takeLast(2).forEachIndexed { i, line ->
@@ -434,15 +437,6 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
     }
 }
 
-@Composable
-private fun Actions(table: TableState, onHint: () -> Unit, onTakeBack: () -> Unit, onAct: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (table.canAskForHint) SideButton("Hint", onHint)
-        if (table.canTakeBack) SideButton("Take it back", onTakeBack)
-        MainButton(table.action.label, onAct, Modifier.weight(1f), enabled = table.action.enabled)
-    }
-}
-
 /** An explanation the game waits for. */
 @Composable
 private fun Note(note: GuideNote, onDismiss: () -> Unit) {
@@ -450,7 +444,7 @@ private fun Note(note: GuideNote, onDismiss: () -> Unit) {
         Modifier
             .fillMaxSize()
             // Dims past the edges too, because this box stops short of the system bars.
-            .drawBehind { drawRect(Color(0x99081712), Offset(-size.width, -size.height), size * 3f) }
+            .drawBehind { drawRect(Palette.shade, Offset(-size.width, -size.height), size * 3f) }
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = false) {}
             .padding(16.dp),
         contentAlignment = Alignment.BottomCenter,

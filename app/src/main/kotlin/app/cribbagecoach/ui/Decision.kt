@@ -2,25 +2,25 @@ package app.cribbagecoach.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.coach.Coach
 import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.ui.theme.Palette
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 @Stable
 class Decision(val view: PlayerView, private val scope: CoroutineScope) {
     private val study = scope.async(Dispatchers.Default) { Coach.study(view) }
-    private val isDiscard = view.starter == null
+    val isDiscard = view.starter == null
 
     private var isDecided by mutableStateOf(false)
 
@@ -91,7 +91,7 @@ fun Feedback.markOf(card: Card, chosen: List<Card>): CardMark = when (card) {
 
 /** The question, the table it is about, and in the question's place the coach's comment once it is answered. */
 @Composable
-fun DecisionView(decision: Decision, extra: @Composable ColumnScope.() -> Unit = {}) {
+fun DecisionView(decision: Decision, isFromGame: Boolean = false) {
     val view = decision.view
     val feedback = decision.feedback
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
@@ -103,19 +103,49 @@ fun DecisionView(decision: Decision, extra: @Composable ColumnScope.() -> Unit =
                 Verdict.COSTLY -> Mood.SORRY
             },
             occasion = decision,
-            paper = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            paper = Modifier.announced(),
             beside = { Circumstances(view) },
         ) {
             if (feedback == null) {
-                PaperText(decision.question, style = MaterialTheme.typography.bodyLarge)
+                val origin = if (isFromGame) "This is from one of your games. " else ""
+                PaperText(origin + decision.question, style = MaterialTheme.typography.bodyLarge)
             } else {
                 Comment(feedback)
             }
         }
         Position(view, markOf = decision::markOf, onTap = decision::tap)
-        extra()
+        if (feedback != null && decision.isDiscard && maxOf(view.score, view.opponentScore) < AVERAGES_DECIDE) {
+            Comparison(view, decision.selected.toSet())
+        }
     }
 }
+
+/** Later in a game than this the score has a say, and averages alone would tell a different story. */
+private const val AVERAGES_DECIDE = 100
+
+/** The best few discards, and the one that was chosen, with what they average. */
+@Composable
+private fun Comparison(view: PlayerView, chosen: Set<Card>) {
+    val options = remember(view) { DiscardAnalyzer.analyze(view.hand, view.isDealer) }
+    val yours = options.first { it.toss.toSet() == chosen }
+    val shown = (options.take(3) + yours).distinct()
+    Paper {
+        PaperText("On average", style = MaterialTheme.typography.titleMedium)
+        for (option in shown) {
+            val crib = (if (view.isDealer) "plus " else "minus ") + points(option.averageCrib)
+            val name = "Toss ${option.toss.joinToString(" ")}" + if (option == yours) " (yours)" else ""
+            Column(Modifier.fillMaxWidth()) {
+                PaperText(name, fontWeight = FontWeight.Bold)
+                PaperText(
+                    "Hand ${points(option.averageHand)}, $crib for the crib, comes to ${points(option.net)}",
+                    color = Palette.inkSoft,
+                )
+            }
+        }
+    }
+}
+
+private fun points(average: Double): String = String.format(Locale.getDefault(), "%.1f", average)
 
 /** What the coach makes of a choice. */
 @Composable

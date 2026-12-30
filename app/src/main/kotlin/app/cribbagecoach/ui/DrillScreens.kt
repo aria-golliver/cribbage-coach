@@ -14,25 +14,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.cribbagecoach.ai.DiscardAnalyzer
+import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Verdict
-import app.cribbagecoach.lessons.DiscardDrill
 import app.cribbagecoach.lessons.Drills
-import app.cribbagecoach.rules.Card
+import app.cribbagecoach.review.Question
+import app.cribbagecoach.review.Round
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
-import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.ui.theme.Palette
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,10 +52,11 @@ fun CountDrillScreen(onClose: () -> Unit) {
         onClose = onClose,
         button = {
             if (guess != null) {
-                NextHandButton {
+                val moveOn = {
                     drill = drills.nextCount()
                     guess = null
                 }
+                MainButton("Next hand", moveOn, Modifier.fillMaxWidth())
             }
         },
     ) {
@@ -94,25 +95,14 @@ fun CountDrillScreen(onClose: () -> Unit) {
 }
 
 @Composable
-fun DiscardDrillScreen(onClose: () -> Unit) {
-    DecisionDrill("Choose discards", { Drills().nextDiscard().asView() }, onClose) { decision ->
-        if (decision.feedback != null) Comparison(decision.view, decision.selected.toSet())
-    }
-}
+fun DiscardDrillScreen(onClose: () -> Unit) = DecisionDrill("Choose discards", { Drills().nextDiscard().view }, onClose)
 
 @Composable
-fun PlayDrillScreen(onClose: () -> Unit) {
-    DecisionDrill("Choose a card to play", { Drills().nextPlay() }, onClose)
-}
+fun PlayDrillScreen(onClose: () -> Unit) = DecisionDrill("Choose a card to play", { Drills().nextPlay() }, onClose)
 
 /** One position after another. */
 @Composable
-private fun DecisionDrill(
-    title: String,
-    nextPosition: () -> PlayerView,
-    onClose: () -> Unit,
-    extra: @Composable (Decision) -> Unit = {},
-) {
+private fun DecisionDrill(title: String, nextPosition: () -> PlayerView, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var decision by remember { mutableStateOf<Decision?>(null) }
     var right by rememberSaveable { mutableIntStateOf(0) }
@@ -123,73 +113,142 @@ private fun DecisionDrill(
     }
     LaunchedEffect(Unit) { moveOn() }
 
-    DrillLayout(
-        title = title,
-        tally = if (tried == 0) null else "$right of $tried right",
-        onClose = onClose,
-        button = {
-            val current = decision
-            if (current?.feedback != null) {
-                NextHandButton { scope.launch { moveOn() } }
-            } else {
-                MainButton(
-                    current?.action.orEmpty(),
-                    onClick = {
-                        current?.decide { feedback ->
-                            tried++
-                            if (feedback.verdict == Verdict.BEST) right++
-                        }
+    key(decision) {
+        DrillLayout(
+            title = title,
+            tally = if (tried == 0) null else "$right of $tried right",
+            onClose = onClose,
+            button = {
+                DecisionButton(
+                    decision,
+                    onAnswer = {
+                        tried++
+                        if (it.verdict == Verdict.BEST) right++
                     },
-                    Modifier.fillMaxWidth(),
-                    enabled = current?.canDecide == true,
+                    moveOn = "Next hand",
+                    onMoveOn = { scope.launch { moveOn() } },
                 )
-            }
-        },
-    ) {
-        decision?.let { current -> DecisionView(current) { extra(current) } }
+            },
+        ) { decision?.let { DecisionView(it) } }
     }
 }
 
-/** The best few discards, and the one that was chosen, with what they average. */
+/** Answers the question and then, once the coach has had its say, goes on to the next. */
 @Composable
-private fun Comparison(view: PlayerView, chosen: Set<Card>) {
-    val options = remember(view) { DiscardAnalyzer.analyze(view.hand, view.isDealer) }
-    val yours = options.first { it.toss.toSet() == chosen }
-    val shown = (options.take(3) + yours).distinct()
-    Paper {
-        PaperText("On average", style = MaterialTheme.typography.titleMedium)
-        for (option in shown) {
-            val crib = (if (view.isDealer) "plus " else "minus ") + points(option.averageCrib)
-            val name = "Toss ${option.toss.joinToString(" ")}" + if (option == yours) " (yours)" else ""
-            Column(Modifier.fillMaxWidth()) {
-                PaperText(name, fontWeight = FontWeight.Bold)
-                PaperText(
-                    "Hand ${points(option.averageHand)}, $crib for the crib, comes to ${points(option.net)}",
-                    color = Palette.inkSoft,
+private fun DecisionButton(
+    decision: Decision?,
+    onAnswer: (Feedback) -> Unit,
+    moveOn: String,
+    onMoveOn: () -> Unit,
+) {
+    val full = Modifier.fillMaxWidth()
+    if (decision?.feedback != null) {
+        MainButton(moveOn, onMoveOn, full)
+    } else {
+        MainButton(
+            decision?.action.orEmpty(),
+            onClick = { decision?.decide(onAnswer) },
+            full,
+            enabled = decision?.canDecide == true,
+        )
+    }
+}
+
+@Composable
+fun TodaysFiveScreen(
+    five: Round?,
+    onStart: suspend () -> Unit,
+    onAnswer: (Question, Feedback) -> Unit,
+    onClose: () -> Unit,
+) {
+    if (five == null) {
+        // Not only when the page is opened: it can stay open until the next day.
+        LaunchedEffect(Unit) { onStart() }
+        TopBar(TODAYS_FIVE, onClose)
+    } else {
+        val closing = "That was today's five. There will be five more tomorrow."
+        key(five.day) { RoundScreen(TODAYS_FIVE, five, closing, onAnswer, onClose) }
+    }
+}
+
+const val TODAYS_FIVE = "Today's five"
+
+const val OWN_MISTAKES = "Your own mistakes"
+
+/** What the button for today's five says about it. */
+fun Round?.progress(): String = when {
+    this == null || done == 0 -> "Five quick choices, new every day."
+    next != null -> "$done of ${questions.size} done."
+    else -> "Done for today, with $right of ${questions.size} right."
+}
+
+@Composable
+fun MistakesScreen(mistakes: Round, onAnswer: (Question, Feedback) -> Unit, onClose: () -> Unit) {
+    // What there is to learn changes with every answer, but not what there was to go through.
+    var round by remember { mutableStateOf(mistakes) }
+    RoundScreen(
+        OWN_MISTAKES,
+        round,
+        "Each one comes back until you get it right twice in a row, on different days.",
+        onAnswer = { question, feedback ->
+            round = round.answered(question, feedback)
+            onAnswer(question, feedback)
+        },
+        onClose,
+    )
+}
+
+/** The questions of a [round] one at a time, and in the end how it went. */
+@Composable
+private fun RoundScreen(
+    title: String,
+    round: Round,
+    closing: String,
+    onAnswer: (Question, Feedback) -> Unit,
+    onClose: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    // A question that has been answered stays up until the player goes on.
+    var question by remember { mutableStateOf(round.next) }
+    key(question) {
+        val current = question
+        val decision = remember { current?.let { Decision(it.view, scope) } }
+        DrillLayout(
+            title = title,
+            tally = current?.let { "${round.questions.indexOf(it) + 1} of ${round.questions.size}" },
+            onClose = onClose,
+            button = {
+                if (current == null) {
+                    MainButton("Done", onClose, Modifier.fillMaxWidth())
+                } else {
+                    DecisionButton(
+                        decision,
+                        onAnswer = { onAnswer(current, it) },
+                        moveOn = "Next",
+                        onMoveOn = { question = round.next },
+                    )
+                }
+            },
+        ) {
+            if (current != null && decision != null) {
+                DecisionView(decision, current.isFromGame)
+            } else {
+                Standing(
+                    if (round.right * 2 >= round.done) Pose.CHEERING else Pose.COMFORTING,
+                    120.dp,
+                    Modifier.align(Alignment.CenterHorizontally),
                 )
+                Text(
+                    "${round.right} of ${round.done} right",
+                    Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.displaySmall,
+                    textAlign = TextAlign.Center,
+                )
+                TableText(closing, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
         }
     }
 }
-
-private fun points(average: Double): String = String.format(Locale.getDefault(), "%.1f", average)
-
-private fun DiscardDrill.asView() = PlayerView(
-    seat = Seat.YOU,
-    isDealer = isDealer,
-    score = 0,
-    opponentScore = 0,
-    hand = hand,
-    tossed = emptyList(),
-    starter = null,
-    sequence = emptyList(),
-    finished = emptyList(),
-    opponentCards = 6,
-    opponentSaidGo = false,
-)
-
-@Composable
-private fun NextHandButton(onClick: () -> Unit) = MainButton("Next hand", onClick, Modifier.fillMaxWidth())
 
 @Composable
 private fun DrillLayout(

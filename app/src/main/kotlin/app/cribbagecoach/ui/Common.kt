@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -52,6 +54,9 @@ fun withRedSuits(text: String, red: Color): AnnotatedString = buildAnnotatedStri
     }
     append(text.substring(end))
 }
+
+/** Has a screen reader read this out as soon as it changes. */
+fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
 
 /** Text on the table that may name cards. */
 @Composable

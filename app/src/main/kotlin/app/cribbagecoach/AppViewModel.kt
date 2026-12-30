@@ -2,6 +2,7 @@ package app.cribbagecoach
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -9,26 +10,30 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.cribbagecoach.ai.Level
+import app.cribbagecoach.coach.Choice
+import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Guide
+import app.cribbagecoach.lessons.Drills
+import app.cribbagecoach.review.GameRecord
+import app.cribbagecoach.review.Practice
+import app.cribbagecoach.review.Question
+import app.cribbagecoach.review.Round
 import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.session.GameSession
-import app.cribbagecoach.session.Pace
 import app.cribbagecoach.session.SavedGame
 import app.cribbagecoach.session.Settings
-import kotlin.coroutines.CoroutineContext
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
-/** Holds what outlives a screen: settings, lesson progress and the game being played. */
-class AppViewModel(
-    private val store: Store,
-    private val thinking: CoroutineContext = Dispatchers.Default,
-    private val pace: Pace? = null,
-) : ViewModel() {
+/** Holds what outlives a screen: settings, progress, and whatever is being played. */
+class AppViewModel(private val store: Store) : ViewModel() {
 
     var settings by mutableStateOf(store.settings)
         private set
@@ -40,10 +45,25 @@ class AppViewModel(
     var hasGame by mutableStateOf(store.game != null)
         private set
 
-    var session: GameSession? by mutableStateOf(null)
+    /** When each of the games that were kept ended, latest first. */
+    var pastGames by mutableStateOf(store.pastGames)
         private set
 
-    private var sessionScope: CoroutineScope? = null
+    /** Which of those the player has just finished, if any. */
+    var lastGame: Long? by mutableStateOf(null)
+        private set
+
+    var practice by mutableStateOf(store.practice)
+        private set
+
+    /** Days since 1970, as of when the app was last opened. */
+    private var today by mutableLongStateOf(LocalDate.now().toEpochDay())
+
+    private val ownTable = Table()
+
+    /** The player's own game. */
+    var session: GameSession? by mutableStateOf(null)
+        private set
 
     fun change(settings: Settings) {
         this.settings = settings
@@ -56,42 +76,96 @@ class AppViewModel(
         store.finishedLessons = finishedLessons
     }
 
+    /** The app can stay open for days, so this is for each time the player comes back to it. */
+    fun checkTheDate() {
+        today = LocalDate.now().toEpochDay()
+    }
+
     /** Goes back to the saved game, or starts a new one if there is nothing to go back to. */
     fun resumeGame() {
         if (session == null) start(store.game ?: SavedGame(GameEngine().newGame()))
     }
 
-    fun newGame() = start(SavedGame(GameEngine().newGame()))
+    fun newGame() = replaceGame(SavedGame(GameEngine().newGame()))
 
     /** A game with a chosen first hand and every stage explained. */
-    fun guidedGame() = start(SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true))
+    fun guidedGame() = replaceGame(SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true))
+
+    /** Even a game that is given up has something to learn from. */
+    private fun replaceGame(game: SavedGame) {
+        store.game?.let { learnFrom(it.choices) }
+        start(game)
+    }
 
     private fun start(game: SavedGame) {
-        sessionScope?.cancel()
-        val scope = CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))
-        sessionScope = scope
         save(game)
-        session = GameSession(
-            saved = game,
-            settings = settings,
-            scope = scope,
-            thinking = thinking,
-            pace = pace ?: if (game.guided) Pace.Relaxed else Pace.Normal,
-            onMove = ::save,
-        )
+        session = ownTable.open(game, settings, onMove = ::save)
     }
 
     private fun save(game: SavedGame) {
-        val unfinished = game.takeIf { it.game.phase != Phase.GAME_OVER }
-        store.game = unfinished
-        hasGame = unfinished != null
+        val isOver = game.game.phase == Phase.GAME_OVER
+        // Kept first, so that the app closing halfway can never lose the game altogether.
+        if (isOver) keep(game, settings.level)
+        store.game = game.takeUnless { isOver }
+        hasGame = !isOver
+    }
+
+    private fun keep(game: SavedGame, level: Level) {
+        val record = GameRecord(System.currentTimeMillis(), game.game.scores, level, game.choices)
+        store.keep(record)
+        pastGames = store.pastGames
+        lastGame = record.endedAt
+        learnFrom(game.choices)
+    }
+
+    suspend fun readPastGame(endedAt: Long): GameRecord? = withContext(Dispatchers.IO) { store.pastGame(endedAt) }
+
+    suspend fun readPastGames(): List<GameRecord> =
+        withContext(Dispatchers.IO) { store.pastGames.mapNotNull(store::pastGame) }
+
+    /** Today's five, or null while they have not been put together. */
+    val five: Round? get() = practice.fiveOn(today)
+
+    val ownMistakes: Round get() = practice.ownMistakes(today)
+
+    fun roundOf(questions: List<Question>) = Round(today, questions)
+
+    /** Puts today's five together if that has not been done. Finding new positions takes a moment. */
+    suspend fun startFive() {
+        val five = withContext(Dispatchers.Default) { practice.startFive(today, Drills()).five }
+        // A game can end in the meantime, and its mistakes should not get lost.
+        update(practice.copy(five = five))
+    }
+
+    fun answerInFive(question: Question, feedback: Feedback) =
+        update(practice.answeredInFive(question, feedback, today))
+
+    fun answer(question: Question, feedback: Feedback) = update(practice.answered(question, feedback, today))
+
+    private fun learnFrom(choices: List<Choice>) = update(practice.afterGame(choices, today))
+
+    private fun update(practice: Practice) {
+        this.practice = practice
+        store.practice = practice
+    }
+
+    /** Room for one game. Opening another one ends whatever was still going on in the last. */
+    private inner class Table {
+        private var work: CoroutineScope? = null
+
+        fun open(game: SavedGame, settings: Settings, onMove: (SavedGame) -> Unit): GameSession {
+            work?.cancel()
+            val scope = CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))
+            work = scope
+            return GameSession(game, settings, scope, thinking = Dispatchers.Default, onMove = onMove)
+        }
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                AppViewModel(Store(app.getSharedPreferences("cribbage", Context.MODE_PRIVATE)))
+                AppViewModel(Store(app.getSharedPreferences("cribbage", Context.MODE_PRIVATE), app.filesDir))
             }
         }
     }

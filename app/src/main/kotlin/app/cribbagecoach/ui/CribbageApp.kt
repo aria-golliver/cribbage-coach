@@ -9,7 +9,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,8 +20,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.cribbagecoach.AppViewModel
 import app.cribbagecoach.lessons.Lessons
+import app.cribbagecoach.review.GameRecord
 import app.cribbagecoach.ui.theme.Palette
 
 /** Screens are plain strings so that the back stack can be saved as it is. */
@@ -30,10 +34,17 @@ private object Route {
     const val COUNT_DRILL = "drill/count"
     const val DISCARD_DRILL = "drill/discard"
     const val PLAY_DRILL = "drill/play"
+    const val FIVE = "practice/five"
+    const val MISTAKES = "practice/mistakes"
+    const val PAST_GAMES = "games"
     const val SETTINGS = "settings"
     const val SCORING = "scoring"
+
+    /** These end with the id of a lesson, or with when a game ended. */
     const val LESSON = "lesson/"
     const val LESSON_DONE = "lesson-done/"
+    const val REVIEW = "review/"
+    const val GAME_MISTAKES = "mistakes/"
 }
 
 @Composable
@@ -41,6 +52,10 @@ fun CribbageApp(model: AppViewModel) {
     val stack = rememberSaveable(saver = StackSaver) { mutableStateListOf(Route.HOME) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.size > 1, onBack = back)
+    LifecycleStartEffect(model) {
+        model.checkTheDate()
+        onStopOrDispose {}
+    }
 
     Box(
         Modifier
@@ -76,10 +91,12 @@ private fun Screen(
     back: () -> Unit,
     replace: (String) -> Unit,
 ) {
+    val lookBack: () -> Unit = { model.lastGame?.let { open(Route.REVIEW + it) } }
     when (route) {
         Route.HOME -> HomeScreen(
             hasGame = model.hasGame,
-            isNewPlayer = model.finishedLessons.isEmpty(),
+            isNewPlayer = model.finishedLessons.isEmpty() && model.pastGames.isEmpty(),
+            five = model.five,
             onContinue = {
                 model.resumeGame()
                 open(Route.GAME)
@@ -88,6 +105,7 @@ private fun Screen(
                 model.newGame()
                 open(Route.GAME)
             },
+            onFive = { open(Route.FIVE) },
             onLearn = { open(Route.LEARN) },
             onScoring = { open(Route.SCORING) },
             onSettings = { open(Route.SETTINGS) },
@@ -100,46 +118,80 @@ private fun Screen(
             } else {
                 GameScreen(
                     session = session,
-                    onNewGame = model::newGame,
                     onScoring = { open(Route.SCORING) },
                     onSettings = { open(Route.SETTINGS) },
                     onClose = back,
-                )
+                ) {
+                    SideButton(HOW_IT_WENT, lookBack)
+                    MainButton("Play again", model::newGame, Modifier.weight(1f))
+                }
             }
         }
         Route.LEARN -> LearnScreen(
             finished = model.finishedLessons,
             hasGame = model.hasGame,
+            five = model.five,
+            mistakes = model.practice.mistakes.size,
+            pastGames = model.pastGames.size,
             onLesson = { open(Route.LESSON + it) },
             onGuidedGame = {
                 model.guidedGame()
                 open(Route.GAME)
             },
+            onFive = { open(Route.FIVE) },
+            onMistakes = { open(Route.MISTAKES) },
             onCountDrill = { open(Route.COUNT_DRILL) },
             onDiscardDrill = { open(Route.DISCARD_DRILL) },
             onPlayDrill = { open(Route.PLAY_DRILL) },
+            onPastGames = { open(Route.PAST_GAMES) },
             onClose = back,
         )
+        Route.FIVE -> TodaysFiveScreen(model.five, model::startFive, model::answerInFive, onClose = back)
+        Route.MISTAKES -> MistakesScreen(model.ownMistakes, model::answer, onClose = back)
         Route.COUNT_DRILL -> CountDrillScreen(onClose = back)
         Route.DISCARD_DRILL -> DiscardDrillScreen(onClose = back)
         Route.PLAY_DRILL -> PlayDrillScreen(onClose = back)
+        Route.PAST_GAMES ->
+            PastGamesScreen(model::readPastGames, onOpen = { open(Route.REVIEW + it.endedAt) }, onClose = back)
         Route.SETTINGS -> SettingsScreen(model.settings, onChange = model::change, onClose = back)
         Route.SCORING -> ScoringScreen(onClose = back)
         else -> {
-            val lesson = Lessons.byId(route.substringAfter('/')) ?: return
-            if (route.startsWith(Route.LESSON)) {
-                val finish = {
-                    model.finishLesson(lesson.id)
-                    // A page of its own, so that the lesson starts over the next time.
-                    replace(Route.LESSON_DONE + lesson.id)
+            val id = route.substringAfterLast('/')
+            when (route.removeSuffix(id)) {
+                Route.LESSON -> Lessons.byId(id)?.let { lesson ->
+                    val finish = {
+                        model.finishLesson(id)
+                        // A page of its own, so that the lesson starts over the next time.
+                        replace(Route.LESSON_DONE + id)
+                    }
+                    LessonScreen(lesson, onFinished = finish, onClose = back)
                 }
-                LessonScreen(lesson, onFinished = finish, onClose = back)
-            } else {
-                val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)
-                LessonDoneScreen(lesson, next, onNext = { next?.let { replace(Route.LESSON + it.id) } }, onClose = back)
+                Route.LESSON_DONE -> Lessons.byId(id)?.let { lesson ->
+                    val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)
+                    LessonDoneScreen(lesson, next, onNext = { replace(Route.LESSON + it) }, onClose = back)
+                }
+                Route.REVIEW -> PastGame(id, model, HOW_IT_WENT, back) {
+                    ReviewScreen(it, onPractice = { open(Route.GAME_MISTAKES + id) }, onClose = back)
+                }
+                Route.GAME_MISTAKES -> PastGame(id, model, OWN_MISTAKES, back) {
+                    MistakesScreen(model.roundOf(it.mistakes), model::answer, onClose = back)
+                }
             }
         }
     }
+}
+
+/** Shows something about a past game once it has been read. Until then, there is only the [title]. */
+@Composable
+private fun PastGame(
+    id: String,
+    model: AppViewModel,
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable (GameRecord) -> Unit,
+) {
+    val game by produceState<GameRecord?>(null) { value = model.readPastGame(id.toLong()) }
+    game?.let { content(it) } ?: TopBar(title, onClose)
 }
 
 private val StackSaver = listSaver<SnapshotStateList<String>, String>(

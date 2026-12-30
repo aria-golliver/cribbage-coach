@@ -30,17 +30,24 @@ import androidx.compose.ui.unit.dp
 import app.cribbagecoach.R
 import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.lessons.Track
+import app.cribbagecoach.review.Round
 import app.cribbagecoach.ui.theme.Palette
 
 @Composable
 fun LearnScreen(
     finished: Set<String>,
     hasGame: Boolean,
+    five: Round?,
+    mistakes: Int,
+    pastGames: Int,
     onLesson: (String) -> Unit,
     onGuidedGame: () -> Unit,
+    onFive: () -> Unit,
+    onMistakes: () -> Unit,
     onCountDrill: () -> Unit,
     onDiscardDrill: () -> Unit,
     onPlayDrill: () -> Unit,
+    onPastGames: () -> Unit,
     onClose: () -> Unit,
 ) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
@@ -80,12 +87,26 @@ fun LearnScreen(
                 )
             }
             item { SectionTitle("Practice") }
+            item { Entry(TODAYS_FIVE, five.progress(), onClick = onFive) }
+            if (mistakes > 0) {
+                item {
+                    val summary = if (mistakes == 1) "One choice to get right." else "$mistakes choices to get right."
+                    Entry(OWN_MISTAKES, summary, onClick = onMistakes)
+                }
+            }
             item { Entry("Count hands", "Work out what a hand is worth, then check.", onClick = onCountDrill) }
             item {
                 Entry("Choose discards", "Pick two for the crib and see how they compare.", onClick = onDiscardDrill)
             }
             item {
                 Entry("Choose a card to play", "Find the best card in the middle of a count.", onClick = onPlayDrill)
+            }
+            if (pastGames > 0) {
+                item { SectionTitle(PAST_GAMES) }
+                item {
+                    val summary = if (pastGames == 1) "One game to go over again." else "$pastGames games to go over again."
+                    Entry("See how they went", summary, onClick = onPastGames)
+                }
             }
         }
     }

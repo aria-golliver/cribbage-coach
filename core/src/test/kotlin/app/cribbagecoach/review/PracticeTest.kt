@@ -145,8 +145,13 @@ class PracticeTest {
         for (answer in listOf(right, wrong)) {
             val once = start.answeredInFive(start.next, answer, MONDAY + 1)
             assertEquals(1, once.five?.done)
-            assertEquals(once, once.answeredInFive(start.next, answer, MONDAY + 1))
+            assertEquals(once, once.answeredInFive(start.next, right, MONDAY + 1))
+            assertEquals(once, once.answeredInFive(start.next, wrong, MONDAY + 1))
         }
+
+        val own = start.ownMistakes(MONDAY + 1)
+        val first = assertNotNull(own.next)
+        assertEquals(1, own.answered(first, right).answered(first, right).done)
     }
 
     @Test
@@ -191,7 +196,7 @@ class PracticeTest {
     }
 
     @Test
-    fun `whoever does as the coach says learns every mistake from a game`() {
+    fun `whoever does as the coach says learns from every mistake in a game`() {
         val game = randomGame(seed = 3)
         var practice = Practice().afterGame(game, MONDAY)
         val costly = game.filter { it.feedback.verdict == Verdict.COSTLY }.map { it.view }.toSet()

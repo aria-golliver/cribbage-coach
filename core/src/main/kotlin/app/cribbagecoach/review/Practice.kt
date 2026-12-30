@@ -6,7 +6,8 @@ import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.Drills
 import kotlinx.serialization.Serializable
 
-private const val FIVE = 5
+/** Few enough to do every day. */
+private const val QUESTIONS_A_DAY = 5
 
 /** The costliest come up first, so at five a day any more than this would hardly ever be asked. */
 private const val MISTAKES_KEPT = 60
@@ -32,7 +33,7 @@ data class Mistake(
  */
 @Serializable
 data class Practice(
-    /** The mistakes that are still to be learned, costliest first. */
+    /** What is still to be learned, costliest first. */
     val mistakes: List<Mistake> = emptyList(),
     /** The five that were started last. If that was yesterday, they can still be finished. */
     val five: Round? = null,
@@ -46,8 +47,8 @@ data class Practice(
      */
     fun startFive(today: Long, drills: Drills): Practice {
         if (fiveOn(today) != null) return this
-        val own = mistakes.filter { it.dueOn <= today }.take(FIVE).map { it.question }
-        val new = List(FIVE - own.size) { if (it % 2 == 0) drills.nextPlay() else drills.nextDiscard().view }
+        val own = mistakes.filter { it.dueOn <= today }.take(QUESTIONS_A_DAY).map { it.question }
+        val new = List(QUESTIONS_A_DAY - own.size) { if (it % 2 == 0) drills.nextPlay() else drills.nextDiscard().view }
         return copy(five = Round(today, own + new.map { Question(it) }))
     }
 
@@ -67,9 +68,10 @@ data class Practice(
     fun answered(question: Question, feedback: Feedback, today: Long): Practice =
         if (feedback.isRight) gotRight(question, today) else gotWrong(question, feedback.cost, today)
 
-    /** Takes the answer to the question that is up in the [five]. */
+    /** Takes the answer to the question that is up in the [five]. Any other has been answered already. */
     fun answeredInFive(question: Question, feedback: Feedback, today: Long): Practice =
-        answered(question, feedback, today).copy(five = five?.answered(question, feedback))
+        if (question != five?.next) this
+        else answered(question, feedback, today).copy(five = five.answered(question, feedback))
 
     /** The player has only just been told what was better, so it does not come up again today. */
     private fun gotWrong(question: Question, cost: Double, today: Long): Practice {

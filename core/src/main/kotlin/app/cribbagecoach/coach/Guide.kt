@@ -174,7 +174,7 @@ object Guide {
     }
 
     /** A full deck that deals these cards, the first of them to the non-dealer. */
-    private fun deckFor(you: List<Card>, computer: List<Card>, starter: Card): List<Card> {
+    internal fun deckFor(you: List<Card>, computer: List<Card>, starter: Card): List<Card> {
         val dealt = you.zip(computer).flatMap { it.toList() } + starter
         return dealt + (FullDeck - dealt.toSet())
     }

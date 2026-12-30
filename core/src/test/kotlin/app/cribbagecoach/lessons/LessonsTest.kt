@@ -44,13 +44,20 @@ class LessonsTest {
         stepsOfType<QuizStep>().forEach { placed ->
             placed.step.options.forEach { assertTrue(it.length <= 45, "$placed: $it") }
         }
+        Endgame.hands.forEach { hand ->
+            assertTrue(hand.title.length <= 40, hand.title)
+            listOf(hand.intro, hand.takeaway).forEach {
+                assertTrue(wordsIn(it) <= 45, "${hand.id} has ${wordsIn(it)} words: $it")
+            }
+        }
     }
 
     @Test
     fun `copy is plain text`() {
         val unwanted = Regex("""[^\x20-\x7E\n]|[!*_#`]| {2}| - |--""")
         val copy = Lessons.all.flatMap { listOf(it.title, it.summary) } +
-            allSteps.flatMap { it.step.copy + it.step.title }
+            allSteps.flatMap { it.step.copy + it.step.title } +
+            Endgame.hands.flatMap { listOf(it.title, it.intro, it.takeaway) }
         copy.forEach { text ->
             assertTrue(text.isNotBlank() && text == text.trim(), "\"$text\"")
             assertNull(unwanted.find(text)?.value, text)

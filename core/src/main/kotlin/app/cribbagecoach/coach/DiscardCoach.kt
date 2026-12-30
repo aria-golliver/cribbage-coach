@@ -20,19 +20,19 @@ private const val STRONG_HAND = 8
 private const val WORTH_SAYING = 0.4
 
 /** Explains which two of the six cards in [view] should go to the crib. */
-internal class DiscardCoach(private val view: PlayerView) {
+internal class DiscardCoach(private val view: PlayerView) : Study {
     private val options = DiscardAnalyzer.analyze(view.hand, view.isDealer)
     private val best = options.first()
     private val starters = (FullDeck - view.hand.toSet()).groupBy { it.rank }
 
-    fun hint() = Advice(
+    override fun hint() = Advice(
         title = "Toss ${best.toss.named()}",
         text = brief(listOf(held("You keep", best), cribReason(best), tempting() ?: prospect(best))),
         cards = best.toss.toSet(),
     )
 
-    fun feedback(tossed: List<Card>): Feedback {
-        val yours = options.first { it.toss.toSet() == tossed.toSet() }
+    override fun feedback(cards: List<Card>): Feedback {
+        val yours = options.first { it.toss.toSet() == cards.toSet() }
         val better = best.toss.toSet()
         val cost = best.net - yours.net
         return when {

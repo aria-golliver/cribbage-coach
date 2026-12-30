@@ -21,7 +21,7 @@ private const val BLAME_ON_AVERAGE = 0.5
 private const val SOME_REPLY = 3
 
 /** Explains which of the playable cards in [view] to lay. */
-internal class PlayCoach(private val view: PlayerView) {
+internal class PlayCoach(private val view: PlayerView) : Study {
     private val outlooks = view.hiddenCards().let { hidden ->
         PlayAnalyzer.analyze(view).map { CardOutlook(view, it, hidden) }
     }
@@ -29,10 +29,10 @@ internal class PlayCoach(private val view: PlayerView) {
     private val hasChoice = outlooks.distinctBy { it.card.rank }.size > 1
     private val facts = PlayFacts(view, outlooks)
 
-    fun hint() = Advice("Play ${best.card}", explain(best), setOf(best.card))
+    override fun hint() = Advice("Play ${best.card}", explain(best), setOf(best.card))
 
-    fun feedback(played: Card): Feedback {
-        val yours = outlooks.first { it.card == played }
+    override fun feedback(cards: List<Card>): Feedback {
+        val yours = outlooks.first { it.card == cards.single() }
         // Suits do not matter in the play, so any card of the best rank is just as good.
         val cost = if (yours.card.rank == best.card.rank) 0.0 else best.net - yours.net
         val missedWin = best.winsGame && !yours.winsGame

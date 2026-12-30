@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Behind the launcher icon. -->
-    <color name="felt">#17392F</color>
     <!-- Shown while the app starts. Matches the top of the table. -->
     <color name="table">#FFE3EC</color>
 </resources>

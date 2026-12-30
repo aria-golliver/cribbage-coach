@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 /** Once either player has this many points, choices go by who gets to 121 first. */
 private const val LATE = 100
 
-internal val PlayerView.isLate: Boolean get() = maxOf(score, opponentScore) >= LATE
+val PlayerView.isLate: Boolean get() = maxOf(score, opponentScore) >= LATE
 
 internal val PlayerView.need: Int get() = GAME_POINTS - score
 internal val PlayerView.opponentNeed: Int get() = GAME_POINTS - opponentScore

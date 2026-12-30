@@ -17,6 +17,7 @@ import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.coach.Coach
 import app.cribbagecoach.coach.Feedback
 import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.coach.isLate
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.ui.theme.Palette
@@ -114,14 +115,12 @@ fun DecisionView(decision: Decision, isFromGame: Boolean = false) {
             }
         }
         Position(view, markOf = decision::markOf, onTap = decision::tap)
-        if (feedback != null && decision.isDiscard && maxOf(view.score, view.opponentScore) < AVERAGES_DECIDE) {
+        // Late in a game the score has a say, and averages alone would tell a different story.
+        if (feedback != null && decision.isDiscard && !view.isLate) {
             Comparison(view, decision.selected.toSet())
         }
     }
 }
-
-/** Later in a game than this the score has a say, and averages alone would tell a different story. */
-private const val AVERAGES_DECIDE = 100
 
 /** The best few discards, and the one that was chosen, with what they average. */
 @Composable

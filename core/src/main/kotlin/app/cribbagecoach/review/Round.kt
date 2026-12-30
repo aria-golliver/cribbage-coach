@@ -34,4 +34,4 @@ data class Round(
 }
 
 /** Practice is about the moves that cost games, so one that only costs a little is right. */
-internal val Feedback.isRight: Boolean get() = verdict != Verdict.COSTLY
+val Feedback.isRight: Boolean get() = verdict != Verdict.COSTLY

@@ -26,10 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.coach.Feedback
-import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.Drills
 import app.cribbagecoach.review.Question
 import app.cribbagecoach.review.Round
+import app.cribbagecoach.review.isRight
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.ui.theme.Palette
@@ -123,7 +123,7 @@ private fun DecisionDrill(title: String, nextPosition: () -> PlayerView, onClose
                     decision,
                     onAnswer = {
                         tried++
-                        if (it.verdict == Verdict.BEST) right++
+                        if (it.isRight) right++
                     },
                     moveOn = "Next hand",
                     onMoveOn = { scope.launch { moveOn() } },

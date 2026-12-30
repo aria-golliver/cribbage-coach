@@ -168,6 +168,25 @@ class GameSessionTest {
     }
 
     @Test
+    fun `turning the coach off takes its words off the table`() = runTest {
+        val session = session(dealt(Seat.YOU))
+        session.askForHint()
+        advanceUntilIdle()
+        assertNotNull(session.table.value.hint)
+        session.settings = Settings(coach = false)
+        assertNull(session.table.value.hint)
+
+        session.settings = Settings(coach = true)
+        session.table.value.game.hands.you.take(2).forEach(session::tap)
+        session.act()
+        advanceUntilIdle()
+        assertNotNull(session.table.value.feedback)
+        session.settings = Settings(coach = false)
+        assertNull(session.table.value.feedback)
+        assertNull(session.table.value.hint)
+    }
+
+    @Test
     fun `an explanation that has not been read comes back after a restart`() = runTest {
         var saved = SavedGame(GameEngine().newGame(Guide.firstDealer, Guide.firstDeck), guided = true)
         val session = session(saved, onMove = { saved = it })

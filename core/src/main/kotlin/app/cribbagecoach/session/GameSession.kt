@@ -76,10 +76,11 @@ class GameSession(
     )
     val table: StateFlow<TableState> = _table.asStateFlow()
 
-    /** Takes effect from the next decision. */
+    /** Takes effect from the next decision, except that the coach falls silent as soon as it is turned off. */
     var settings: Settings = settings
         set(value) {
             field = value
+            if (!coaching) _table.update { it.copy(hint = null, feedback = null) }
             if (!isBusy && _table.value.note == null) offerChoices()
         }
 

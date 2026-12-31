@@ -248,7 +248,7 @@ private fun TheirSide(game: GameState, modifier: Modifier) {
         // Weighted, so it gets the width that the crib and the starter leave, and closes up if that is little.
         Labelled(label, Modifier.weight(1f, fill = false)) {
             BoxWithConstraints(
-                Modifier.clearAndSetSemantics { contentDescription = "The computer holds $theirs cards" },
+                Modifier.clearAndSetSemantics { contentDescription = "The computer holds ${inCards(theirs)}" },
             ) {
                 val gap = minOf((-10).dp, (maxWidth - SMALL_CARD * theirs) / maxOf(theirs - 1, 1))
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {

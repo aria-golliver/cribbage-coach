@@ -36,7 +36,7 @@ fun Position(
 
 /** What the player knew about the hand besides the cards in front of them. */
 private fun PlayerView.facts(): List<String> = buildList {
-    val cards = if (opponentCards == 1) "1 card" else "$opponentCards cards"
+    val cards = inCards(opponentCards)
     add(
         when {
             opponentCards == 0 -> "The computer is out of cards."

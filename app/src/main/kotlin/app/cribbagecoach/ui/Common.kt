@@ -64,6 +64,8 @@ fun withRedSuits(text: String, red: Color): AnnotatedString = buildAnnotatedStri
 
 fun inPoints(n: Int): String = if (n == 1) "1 point" else "$n points"
 
+fun inCards(n: Int): String = if (n == 1) "1 card" else "$n cards"
+
 /** Has a screen reader read this out as soon as it changes. */
 fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
 

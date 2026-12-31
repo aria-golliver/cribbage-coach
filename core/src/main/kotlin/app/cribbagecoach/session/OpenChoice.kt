@@ -55,5 +55,5 @@ internal class MadeChoice(
     val followsAdvice: Boolean get() = cards.toSet() == advice
 
     /** False when there was nothing to choose, because all the cards that could be played were of one rank. */
-    val isReal: Boolean get() = view.starter == null || view.playable.distinctBy { it.rank }.size > 1
+    val isReal: Boolean get() = view.isToss || view.playable.distinctBy { it.rank }.size > 1
 }

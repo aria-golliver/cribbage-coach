@@ -34,7 +34,7 @@ class PlayClaimsTest {
     @Test
     fun `hints are true`() {
         playPositions(POSITIONS, Random(21)).filterNot { it.isLateInTheGame }.forEach { view ->
-            val hint = Coach.playHint(view)
+            val hint = hintFor(view)
             check(view, hint.cards.single(), hint.cards, hint.text)
         }
     }
@@ -44,7 +44,7 @@ class PlayClaimsTest {
         val random = Random(22)
         playPositions(POSITIONS, random).filterNot { it.isLateInTheGame }.forEach { view ->
             val played = view.playable.random(random)
-            val feedback = Coach.playFeedback(view, played)
+            val feedback = feedbackOn(view, played)
             check(view, played, feedback.better, feedback.text)
         }
     }
@@ -53,7 +53,7 @@ class PlayClaimsTest {
     fun `what is said near the end of a game is true`() {
         val views = lateChoices(LATE_GAMES, seed = 41, ::computerPlayers) +
             lateChoices(LATE_GAMES, seed = 42_000, ::randomPlayers)
-        views.filter { it.starter != null }.parallelStream().forEach { view ->
+        views.filterNot { it.isToss }.parallelStream().forEach { view ->
             val study = Coach.study(view)
             val odds = WinAnalyzer.plays(view)
             val hint = study.hint()
@@ -379,7 +379,7 @@ class PlayClaimsTest {
             opponentCards = 3,
             opponentSaidGo = false,
         )
-        val said = Coach.playHint(view).text + Coach.playFeedback(view, Card.parse("KD")).text
+        val said = hintFor(view).text + feedbackOn(view, Card.parse("KD")).text
         assertFalse("a 5" in said || "a 6" in said, said)
     }
 
@@ -399,7 +399,7 @@ class PlayClaimsTest {
             opponentCards = 3,
             opponentSaidGo = false,
         )
-        val text = Coach.playFeedback(view, Card.parse("4S")).text.plainSuits()
+        val text = feedbackOn(view, Card.parse("4S")).text.plainSuits()
         assertContains(
             text,
             "The computer can score on 4♠ with a 2 (makes 15, for 2), a 4 (a pair, for 2) " +
@@ -422,7 +422,7 @@ class PlayClaimsTest {
             opponentCards = 3,
             opponentSaidGo = false,
         )
-        val feedback = Coach.playFeedback(view, Card.parse("8D"))
+        val feedback = feedbackOn(view, Card.parse("8D"))
         assertEquals(Verdict.BEST, feedback.verdict)
         assertEquals(
             "The risk is a 7 or a 10, worth 3 points to the computer. 8♦ comes out about even with Q♦ here.",
@@ -450,7 +450,7 @@ class PlayClaimsTest {
             opponentCards = 2,
             opponentSaidGo = true,
         )
-        assertEquals("4♦ makes 31 and pairs the 4 for 4 points.", Coach.playHint(view).text.plainSuits())
+        assertEquals("4♦ makes 31 and pairs the 4 for 4 points.", hintFor(view).text.plainSuits())
     }
 
     @Test
@@ -471,7 +471,7 @@ class PlayClaimsTest {
         assertEquals(
             "5♣ leaves the count at 5, and then any 10, J, Q or K makes 15. " +
                 "Even so, 5♣ comes out about even with J♠ here.",
-            Coach.playFeedback(view, Card.parse("5C")).text.plainSuits(),
+            feedbackOn(view, Card.parse("5C")).text.plainSuits(),
         )
     }
 

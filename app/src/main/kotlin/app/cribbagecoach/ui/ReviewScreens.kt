@@ -72,7 +72,7 @@ private fun LookBack(choice: Choice) {
         Circumstances(choice.view)
         Position(choice.view, markOf = { choice.feedback.markOf(it, choice.cards) })
         Paper {
-            PaperText("You ${if (choice.view.starter == null) "tossed" else "played"} ${choice.cards.joinToString(" and ")}.")
+            PaperText("You ${if (choice.view.isToss) "tossed" else "played"} ${choice.cards.joinToString(" and ")}.")
             Comment(choice.feedback)
         }
     }

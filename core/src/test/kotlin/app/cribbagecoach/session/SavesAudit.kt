@@ -40,7 +40,7 @@ private fun oneStepFrom(last: SavedGame, next: SavedGame): SavedGame {
 }
 
 private val Choice.action: GameAction
-    get() = if (isDiscard) GameAction.Discard(Seat.YOU, cards) else GameAction.PlayCard(Seat.YOU, cards.single())
+    get() = if (view.isToss) GameAction.Discard(Seat.YOU, cards) else GameAction.PlayCard(Seat.YOU, cards.single())
 
 private fun List<Choice>.letStand(): List<Choice> = dropLast(1) + last().copy(takenBack = false)
 

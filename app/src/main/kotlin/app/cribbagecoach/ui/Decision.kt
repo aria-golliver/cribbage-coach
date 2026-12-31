@@ -38,7 +38,6 @@ class Decision(
     feedback: Feedback? = null,
 ) {
     private val study = scope.workOut(Dispatchers.Default) { Coach.study(view) }
-    val isDiscard = view.starter == null
 
     private var isDecided by mutableStateOf(feedback != null)
 
@@ -57,18 +56,18 @@ class Decision(
         scope.launch { averages = study.await().averages }
     }
 
-    val canDecide: Boolean get() = !isDecided && selected.size == if (isDiscard) 2 else 1
+    val canDecide: Boolean get() = !isDecided && selected.size == if (view.isToss) 2 else 1
 
     /** What the question is, and what the button does once cards are chosen. */
     val question: String
         get() = when {
-            isDiscard -> "Which two do you toss?"
+            view.isToss -> "Which two do you toss?"
             view.sequence.isEmpty() -> "It's your lead. Which card do you play?"
             else -> "The count is ${view.count}. Which card do you play?"
         }
     val action: String
         get() = when {
-            isDiscard -> "Toss these two"
+            view.isToss -> "Toss these two"
             else -> selected.firstOrNull()?.let { "Play $it to make ${view.count + it.rank.value}" } ?: "Choose a card"
         }
 
@@ -76,7 +75,7 @@ class Decision(
         if (isDecided) return
         selected = when {
             card in selected -> selected - card
-            isDiscard -> selected.takeLast(1) + card
+            view.isToss -> selected.takeLast(1) + card
             else -> listOf(card)
         }
     }
@@ -93,7 +92,7 @@ class Decision(
 
     fun markOf(card: Card): CardMark = feedback?.markOf(card, selected) ?: when {
         card in selected -> CardMark.SELECTED
-        !isDiscard && card !in view.playable -> CardMark.FADED
+        !view.isToss && card !in view.playable -> CardMark.FADED
         else -> CardMark.NONE
     }
 
@@ -197,7 +196,7 @@ fun Circumstances(view: PlayerView) {
     Column {
         TableText(
             when {
-                view.starter != null -> if (view.isDealer) "You deal." else "The computer deals."
+                !view.isToss -> if (view.isDealer) "You deal." else "The computer deals."
                 view.isDealer -> "You deal: it's your crib."
                 else -> "The computer deals: it's their crib."
             },

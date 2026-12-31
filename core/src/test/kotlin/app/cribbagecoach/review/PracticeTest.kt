@@ -319,7 +319,7 @@ class PracticeTest {
     private val Practice.questions: List<Question> get() = assertNotNull(five).questions
 
     /** Whether some ask for a discard and others for a card to play. */
-    private val List<Question>.areOfBothKinds: Boolean get() = map { it.view.starter == null }.toSet().size == 2
+    private val List<Question>.areOfBothKinds: Boolean get() = map { it.view.isToss }.toSet().size == 2
 
     /** The positions from games that would be among the five of [day]. */
     private fun Practice.dueOn(day: Long): List<PlayerView> =

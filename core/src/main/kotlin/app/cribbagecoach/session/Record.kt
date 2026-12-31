@@ -47,7 +47,7 @@ internal class Record(
     private suspend fun SavedGame.adding(made: MadeChoice, takenBack: Boolean = false): SavedGame {
         val last = choices.lastOrNull()
         // Every hand starts with a toss, but a toss that was taken back is made again in the same hand.
-        val startsHand = last == null || (made.view.starter == null && !last.takenBack)
+        val startsHand = last == null || (made.view.isToss && !last.takenBack)
         val hand = (last?.hand ?: 0) + if (startsHand) 1 else 0
         val choice = Choice(made.view, made.cards, made.feedback.await(), hand, made.isHinted, takenBack)
         return copy(choices = choices + choice)

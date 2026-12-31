@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScore
@@ -39,17 +38,11 @@ import app.cribbagecoach.ui.theme.Palette
  * picks out the cards that make it.
  */
 @Composable
-fun CountBreakdown(
-    hand: List<Card>,
-    starter: Card,
-    isCrib: Boolean,
-    modifier: Modifier = Modifier,
-    maxCardWidth: Dp = 60.dp,
-) {
+fun CountBreakdown(hand: List<Card>, starter: Card, isCrib: Boolean, modifier: Modifier = Modifier) {
     val score = remember(hand, starter, isCrib) { HandScorer.score(hand, starter, isCrib) }
     var chosen by remember(score) { mutableStateOf<ShowItem?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CardRow(hand.sortedWith(Card.ByRank), starter = starter, maxCardWidth = maxCardWidth, markOf = { card ->
+        CardRow(hand.sortedWith(Card.ByRank), starter = starter, maxCardWidth = 60.dp, markOf = { card ->
             if (card in chosen?.cards.orEmpty()) CardMark.HIGHLIGHTED else CardMark.NONE
         })
         Paper { CountLines(score, chosen, onChoose = { chosen = if (it == chosen) null else it }) }

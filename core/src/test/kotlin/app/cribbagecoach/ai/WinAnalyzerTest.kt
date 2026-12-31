@@ -21,8 +21,8 @@ class WinAnalyzerTest {
     fun `every choice has its chances, whoever the opponent is`() {
         val views = lateChoices(10, seed = 1, ::computerPlayers) + lateChoices(20, seed = 2, ::randomPlayers)
         views.parallelStream().forEach { view ->
-            val odds = if (view.starter == null) WinAnalyzer.tosses(view) else WinAnalyzer.plays(view)
-            assertEquals(if (view.starter == null) 15 else view.playable.distinctBy { it.rank }.size, odds.size)
+            val odds = if (view.isToss) WinAnalyzer.tosses(view) else WinAnalyzer.plays(view)
+            assertEquals(if (view.isToss) 15 else view.playable.distinctBy { it.rank }.size, odds.size)
             for (choice in odds.values) {
                 assertTrue(choice.win in 0.0..1.0, "$view")
                 assertEquals(1.0, Stage.entries.sumOf { choice.won(it) + choice.lost(it) }, absoluteTolerance = 1e-9)
@@ -42,7 +42,7 @@ class WinAnalyzerTest {
     fun `other deals give much the same answer`() {
         lateChoices(25, seed = 3, ::computerPlayers).parallelStream().forEach { view ->
             val (some, others) = listOf(1, 2).map { seed ->
-                val odds = if (view.starter == null) WinAnalyzer.tosses(view, seed) else WinAnalyzer.plays(view, seed)
+                val odds = if (view.isToss) WinAnalyzer.tosses(view, seed) else WinAnalyzer.plays(view, seed)
                 odds.values.map { it.win }
             }
             val best = some.indices.maxBy { some[it] }

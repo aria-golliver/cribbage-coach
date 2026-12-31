@@ -115,13 +115,13 @@ class AppViewModel(private val store: Store) : ViewModel() {
     private fun save(game: SavedGame) {
         val isOver = game.game.phase == Phase.GAME_OVER
         // Kept first, so that the app closing halfway can never lose the game altogether.
-        if (isOver) keep(game, settings.level)
+        if (isOver) keep(game)
         store.game = game.takeUnless { isOver }
         hasGame = !isOver
     }
 
-    private fun keep(game: SavedGame, level: Level) {
-        val record = GameRecord(System.currentTimeMillis(), game.game.scores, level, game.choices)
+    private fun keep(game: SavedGame) {
+        val record = GameRecord(System.currentTimeMillis(), game.game.scores, game.choices)
         store.keep(record)
         pastGames = store.pastGames
         lastGame = record.endedAt
@@ -138,7 +138,7 @@ class AppViewModel(private val store: Store) : ViewModel() {
     /** Kept with the player's other games once it is over. */
     fun startClosingGame() = startLevel(LevelGame.CLOSING, Endgame.closingGame()) {
         if (it.game.phase == Phase.GAME_OVER) {
-            keep(it, Level.STANDARD)
+            keep(it)
             finishLesson(LevelGame.CLOSING)
         }
     }
@@ -212,7 +212,7 @@ class LevelGame(val id: String, val session: GameSession, saved: State<SavedGame
     var isPutAway by mutableStateOf(false)
 
     /** The toss that was not taken back, or null if there has not been one. */
-    val toss: Choice? get() = saved.choices.find { it.view.starter == null && !it.takenBack }
+    val toss: Choice? get() = saved.choices.find { it.view.isToss && !it.takenBack }
 
     companion object {
         /** Progress is saved under this name, so it must never change. */

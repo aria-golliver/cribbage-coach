@@ -1,6 +1,5 @@
 package app.cribbagecoach.review
 
-import app.cribbagecoach.ai.Level
 import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.PerSeat
@@ -13,7 +12,7 @@ import kotlinx.serialization.json.Json
 class GameRecordTest {
 
     private fun record(choices: List<Choice> = emptyList(), scores: PerSeat<Int> = PerSeat(121, 98)) =
-        GameRecord(endedAt = 1_798_000_000_000, scores, Level.STANDARD, choices)
+        GameRecord(endedAt = 1_798_000_000_000, scores, choices)
 
     @Test
     fun `whoever got to 121 won`() {
@@ -107,10 +106,11 @@ class GameRecordTest {
     fun `a finished game can be stored and read back`() {
         val serializer = GameRecord.serializer()
         val record = record(randomGame(seed = 1))
-        assertTrue(record.choices.any { it.isDiscard } && record.choices.any { !it.isDiscard })
+        assertTrue(record.choices.any { it.view.isToss } && record.choices.any { !it.view.isToss })
         assertEquals(record, Json.decodeFromString(serializer, Json.encodeToString(serializer, record)))
 
-        val withoutChoices = """{"endedAt":5,"scores":{"you":121,"computer":70},"level":"EASY"}"""
-        assertEquals(GameRecord(5, PerSeat(121, 70), Level.EASY), Json.decodeFromString(serializer, withoutChoices))
+        val old = """{"endedAt":5,"scores":{"you":121,"computer":70},"level":"EASY"}"""
+        val lenient = Json { ignoreUnknownKeys = true }
+        assertEquals(GameRecord(5, PerSeat(121, 70)), lenient.decodeFromString(serializer, old))
     }
 }

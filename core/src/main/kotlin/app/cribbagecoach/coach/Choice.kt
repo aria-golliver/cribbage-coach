@@ -19,6 +19,4 @@ data class Choice(
     val hinted: Boolean = false,
     /** The player took this move back and made another. */
     val takenBack: Boolean = false,
-) {
-    val isDiscard: Boolean get() = view.starter == null
-}
+)

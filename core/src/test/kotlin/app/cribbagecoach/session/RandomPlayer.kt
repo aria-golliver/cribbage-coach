@@ -57,9 +57,9 @@ internal class RandomPlayer(private val sitting: Sitting, private val random: Ra
     private fun choose() {
         before = sitting.table
         val view = before.game.viewFor(Seat.YOU)
-        val cards = view.playable.shuffled(random).take(if (view.starter == null) 2 else 1)
+        val cards = view.playable.shuffled(random).take(if (view.isToss) 2 else 1)
         sitting.choose(cards)
-        if (view.starter == null || view.playable.distinctBy { it.rank }.size > 1) {
+        if (view.isToss || view.playable.distinctBy { it.rank }.size > 1) {
             memories += Memory(view, cards, hasBeenTold)
         }
         hasBeenTold = false

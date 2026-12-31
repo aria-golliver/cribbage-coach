@@ -34,10 +34,18 @@ fun computerPlayers(random: Random, level: Level = Level.STANDARD): Players {
     return Players(computer::chooseDiscard, computer::choosePlay)
 }
 
+/** What the coach suggests to whoever faces [view]. */
+fun hintFor(view: PlayerView): Advice = Coach.study(view).hint()
+
+/** What the coach makes of [cards], the two tossed or the one played. */
+fun feedbackOn(view: PlayerView, cards: List<Card>): Feedback = Coach.study(view).feedback(cards)
+
+fun feedbackOn(view: PlayerView, card: Card): Feedback = feedbackOn(view, listOf(card))
+
 /** Someone who does whatever the coach suggests. */
 val HintFollower = Players(
-    discard = { Coach.discardHint(it).cards.toList() },
-    play = { Coach.playHint(it).cards.single() },
+    discard = { hintFor(it).cards.toList() },
+    play = { hintFor(it).cards.single() },
 )
 
 /** Every step from [start] until the game is won. The first is [start] itself, with no events. */

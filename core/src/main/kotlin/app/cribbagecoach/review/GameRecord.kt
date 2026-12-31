@@ -1,6 +1,5 @@
 package app.cribbagecoach.review
 
-import app.cribbagecoach.ai.Level
 import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.PerSeat
@@ -16,7 +15,6 @@ data class GameRecord(
     /** Milliseconds since 1970. Games are kept under this, as no two can end at once. */
     val endedAt: Long,
     val scores: PerSeat<Int>,
-    val level: Level,
     /** What the player chose, in order. A game that began in an older version of the app lacks its first choices. */
     val choices: List<Choice> = emptyList(),
 ) {

@@ -41,7 +41,7 @@ internal fun randomGame(seed: Int): List<Choice> {
     val random = Random(seed)
     val choices = mutableListOf<Choice>()
     fun choose(view: PlayerView, cards: List<Card>): List<Card> {
-        val hand = choices.count { it.isDiscard } + if (view.starter == null) 1 else 0
+        val hand = choices.count { it.view.isToss } + if (view.isToss) 1 else 0
         choices += Choice(view, cards, Coach.study(view).feedback(cards), hand)
         return cards
     }

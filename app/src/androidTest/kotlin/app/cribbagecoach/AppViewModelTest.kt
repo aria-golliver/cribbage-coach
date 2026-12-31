@@ -67,7 +67,9 @@ class AppViewModelTest {
 
         assertEquals("The end is still to be seen", game, closingGameOf(model))
         game.isPutAway = true
-        assertEquals(Phase.CUT_FOR_DEAL, closingGameOf(model).saved.game.phase)
+        val next = closingGameOf(model).saved.game
+        assertEquals(Phase.CUT_FOR_DEAL, next.phase)
+        assertEquals("Stored before the first move", next, closingGameOf(onMain { AppViewModel(store) }).saved.game)
     }
 
     private fun closingGameOf(model: AppViewModel): LevelGame = onMain {

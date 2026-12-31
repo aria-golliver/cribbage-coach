@@ -165,7 +165,9 @@ class AppViewModel(private val store: Store) : ViewModel() {
     fun startClosingGame() {
         // It can end while the player is not looking, and then the end is still there to be seen.
         if (levelGame?.let { it.id == LevelGame.CLOSING && !it.isPutAway } == true) return
-        startLevel(LevelGame.CLOSING, store.closingGame ?: SavedGame(Endgame.closingGame())) {
+        // Stored right away, because Android can close the app before the first move.
+        val game = store.closingGame ?: SavedGame(Endgame.closingGame()).also { store.closingGame = it }
+        startLevel(LevelGame.CLOSING, game) {
             val isOver = it.game.phase == Phase.GAME_OVER
             if (isOver) {
                 keep(it)

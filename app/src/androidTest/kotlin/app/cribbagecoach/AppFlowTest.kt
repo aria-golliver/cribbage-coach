@@ -1,6 +1,7 @@
 package app.cribbagecoach
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -89,7 +90,7 @@ class AppFlowTest {
         openFromList(lesson.title)
         compose.onNodeWithText(lesson.steps[1].title).assertExists()
 
-        button("Back").performClick()
+        button("Back").tapTwice()
         finish(lesson)
         button("Back to all lessons").performClick()
         openFromList(lesson.title)
@@ -328,6 +329,12 @@ class AppFlowTest {
     }
 
     private fun button(text: String): SemanticsNodeInteraction = compose.onNode(hasText(text) and hasClickAction())
+
+    /** So quickly that the screen has not changed yet when the second tap arrives. */
+    private fun SemanticsNodeInteraction.tapTwice() {
+        val tap = checkNotNull(fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnUiThread { repeat(2) { tap() } }
+    }
 
     private fun card(card: Card): SemanticsNodeInteraction =
         compose.onNode(hasContentDescription(card.spokenName) and isSelectable())

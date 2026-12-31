@@ -71,16 +71,19 @@ fun LessonScreen(lesson: Lesson, onFinished: () -> Unit, onClose: () -> Unit) {
                 StepBody(step, onSolved = { reached = maxOf(reached, index + 1) })
             }
         }
+        // Two quick taps can both arrive before the next step is drawn. The second one then changes nothing.
+        val here = index
+        val isLast = here == lesson.steps.lastIndex
         Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (index > 0) SideButton("Back", { index-- })
+            if (here > 0) SideButton("Back", { index = here - 1 })
             MainButton(
-                if (index == lesson.steps.lastIndex) "Finish" else "Next",
+                if (isLast) "Finish" else "Next",
                 onClick = {
-                    reached = maxOf(reached, index + 1)
-                    if (index == lesson.steps.lastIndex) onFinished() else index++
+                    reached = maxOf(reached, here + 1)
+                    if (isLast) onFinished() else index = here + 1
                 },
                 modifier = Modifier.weight(1f),
-                enabled = step is ReadStep || reached > index,
+                enabled = step is ReadStep || reached > here,
             )
         }
     }

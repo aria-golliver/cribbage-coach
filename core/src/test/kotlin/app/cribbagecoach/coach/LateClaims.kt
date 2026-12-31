@@ -109,13 +109,20 @@ private fun Spoken.claimNeeds(choice: LateChoice, leastCount: Int) {
 
 /** How often one choice wins or loses in this hand, against another. */
 private fun Spoken.claimShares(choice: LateChoice) {
-    claim("($CHOICE) ($DEED)(?! a little)") { (named, deed) -> isShare(deed, choice.share(deed, named)) }
+    claim("($CHOICE) ($DEED)(?! a little| more)") { (named, deed) -> isShare(deed, choice.share(deed, named)) }
     claim("($DEED), and ($CHOICE) (?:only )?(about \\d+|nearly always|hardly ever)") { (deed, rival, often) ->
         isShare(often, choice.share(deed, rival))
     }
     claim("($CHOICE) ($DEED),? a little (more|less) often than ($CHOICE)") { (named, deed, more, rival) ->
         val difference = choice.share(deed, named) - choice.share(deed, rival)
         if (more == "more") difference > 0 && difference < 0.05 else difference < 0 && difference > -0.05
+    }
+    claim("($CHOICE) gets you there more often than ($CHOICE)") { (named, rival) ->
+        choice.share("gets you there", named) > choice.share("gets you there", rival)
+    }
+    claim("($CHOICE) stops the computer more often than ($CHOICE)") { (named, rival) ->
+        val deed = "lets the computer win before you count"
+        choice.share(deed, named) < choice.share(deed, rival)
     }
 }
 

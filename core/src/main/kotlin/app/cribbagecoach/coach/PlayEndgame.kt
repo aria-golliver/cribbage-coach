@@ -55,7 +55,10 @@ internal class PlayEndgame(
         val inGames = gamesGained("${best.card}", "${usual.card}", cost(usual))
         return when {
             situation.isSettled -> listOfNotNull(situation.inWords(), reason)
-            crux != null -> listOfNotNull(situation.inWords(crux), reason, contrast(crux, usual))
+            crux != null -> {
+                val contrast = crux.contrast("${best.card}", best.odds, "${usual.card}", usual.odds)
+                listOfNotNull(situation.inWords(crux), reason, contrast)
+            }
             reason != null -> listOfNotNull(situation.opening, reason, inGames)
             else -> situation.nextHand("${best.card}", usual.odds, than = " than ${usual.card} would")
                 ?: listOf(situation.inWords(), NO_SIMPLE_RULE, inGames)
@@ -73,14 +76,11 @@ internal class PlayEndgame(
             best.net - yours.net > TOO_CLOSE_TO_MATTER && situation.opening == null -> null
             crux != null -> {
                 val reason = if (crux.isYours) comparison.reasonToScore() else comparison.problem()
-                listOf(situation.inWords(crux), reason ?: contrast(crux, yours))
+                listOf(situation.inWords(crux), reason ?: crux.preference("${best.card}", "${yours.card}"))
             }
             else -> listOfNotNull(situation.opening) + comparison.reasons().take(1).ifEmpty {
                 situation.nextHand("${best.card}", yours.odds) ?: listOf(NO_SIMPLE_RULE)
             }
         }
     }
-
-    private fun contrast(crux: Crux, rival: CardOutlook): String =
-        crux.contrast("${best.card}", best.odds, "${rival.card}", rival.odds)
 }

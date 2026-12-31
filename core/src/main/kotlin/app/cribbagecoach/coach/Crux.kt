@@ -44,6 +44,10 @@ internal enum class Crux(val isYours: Boolean, private val deed: String, private
         return if (often.endsWith(TIMES)) "$name $deed $often." else "$name $often $deed."
     }
 
+    /** "9♠ gets you there more often than 2♦.", for a correction, which goes on to say how much that matters. */
+    fun preference(name: String, rivalName: String): String =
+        "$name ${if (isYours) deed else "stops the computer"} more often than $rivalName."
+
     /** "9♠ gets you there about 95 times in 100, and 2♦ only about 65." */
     fun contrast(name: String, choice: Odds, rivalName: String, rival: Odds): String {
         val start = inWords(name, choice).removeSuffix(".")

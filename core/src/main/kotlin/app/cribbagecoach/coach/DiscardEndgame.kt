@@ -54,7 +54,7 @@ internal class DiscardEndgame(
     private fun overUsual(name: String, held: String): List<String> {
         val rivalName = "tossing ${usual.toss.named()}"
         return if (situation.isSettled) listOf(situation.inWords(), held)
-        else advantage(name, usual, rivalName, ofHand = held)
+        else advantage(name, usual, rivalName, ofHand = held, isCorrection = false)
             ?: situation.nextHand(name.capitalized(), usual.odds, than = " than $rivalName would")?.plus(held)
             ?: listOf(
                 situation.inWords(),
@@ -67,7 +67,7 @@ internal class DiscardEndgame(
     fun correct(yours: DiscardOption): List<String>? {
         val name = "Tossing ${best.toss.named()}"
         val comparison = DiscardComparison(view.isDealer, best, yours)
-        val advantage = advantage(name, yours, "your toss", ofHand = comparison.betterHand())
+        val advantage = advantage(name, yours, "your toss", ofHand = comparison.betterHand(), isCorrection = true)
         return when {
             situation.isSettled -> listOf(situation.inWords())
             isWorthMoreThan(yours) -> situation.opening?.let { advantage ?: (listOf(it) + comparison.reasons()) }
@@ -83,7 +83,13 @@ internal class DiscardEndgame(
      * What makes the best toss win more games than [rival] in this hand, or null if nothing does.
      * [ofHand] is what there is to say about the cards kept, for when your count matters most.
      */
-    private fun advantage(name: String, rival: DiscardOption, rivalName: String, ofHand: String?): List<String>? {
+    private fun advantage(
+        name: String,
+        rival: DiscardOption,
+        rivalName: String,
+        ofHand: String?,
+        isCorrection: Boolean,
+    ): List<String>? {
         if (isInTheHand(rival)) {
             return listOf(situation.inWords(), starters.contrast(best, name, rival, rivalName).capitalized())
         }
@@ -91,7 +97,9 @@ internal class DiscardEndgame(
         val reason = if (crux == Crux.YOUR_COUNT) ofHand else savedSmallCard(rival)
         // When the odds are this close, what the cards are worth says more.
         if (reason == null && isWorthMoreThan(rival) && crux.isClose(best.odds, rival.odds)) return null
-        val contrast = crux.contrast(name, best.odds, rivalName, rival.odds)
+        val contrast =
+            if (isCorrection) crux.preference(name, rivalName)
+            else crux.contrast(name, best.odds, rivalName, rival.odds)
         return listOfNotNull(situation.inWords(crux), reason, contrast.capitalized())
     }
 

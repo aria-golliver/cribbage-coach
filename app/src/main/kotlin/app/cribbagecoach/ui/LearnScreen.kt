@@ -38,6 +38,8 @@ import app.cribbagecoach.review.OwnMistakes
 import app.cribbagecoach.review.Round
 import app.cribbagecoach.ui.theme.Palette
 
+const val GUIDED_GAME = "Play with every step explained"
+
 @Composable
 fun LearnScreen(
     finished: Set<String>,
@@ -77,7 +79,7 @@ fun LearnScreen(
             item { SectionTitle("Your first game") }
             item {
                 Entry(
-                    "Play with every step explained",
+                    GUIDED_GAME,
                     "A real game, starting with a hand picked to show you the ropes.",
                     onClick = { if (hasGame) isAsking = true else onGuidedGame() },
                 )

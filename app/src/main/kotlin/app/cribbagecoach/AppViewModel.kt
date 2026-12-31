@@ -18,6 +18,8 @@ import app.cribbagecoach.coach.Guide
 import app.cribbagecoach.lessons.Drills
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
+import app.cribbagecoach.lessons.Lessons
+import app.cribbagecoach.lessons.Track
 import app.cribbagecoach.review.GameRecord
 import app.cribbagecoach.review.OwnMistakes
 import app.cribbagecoach.review.Practice
@@ -51,6 +53,10 @@ class AppViewModel(private val store: Store) : ViewModel() {
 
     /** Someone is new until they have started a game, whatever lessons they have done. */
     val isNewPlayer: Boolean get() = !hasGame && pastGames.isEmpty()
+
+    /** Whether the lessons have taught the player all the rules. */
+    val knowsTheRules: Boolean
+        get() = Lessons.all.filter { it.track == Track.RULES }.all { it.id in finishedLessons }
 
     /** Whether there is a game to go back to: an unfinished one, or one that ended while the player was not looking. */
     var hasGame by mutableStateOf(store.game != null)

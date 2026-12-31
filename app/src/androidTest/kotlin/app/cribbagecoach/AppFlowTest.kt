@@ -149,6 +149,16 @@ class AppFlowTest {
     }
 
     @Test
+    fun whoeverKnowsTheRulesFindsAFirstGameOnTheHomeScreen() {
+        close()
+        Store(preferences, context.filesDir).finishedLessons =
+            Lessons.all.filter { it.track == Track.RULES }.map { it.id }.toSet()
+        open()
+        button("Play with every step explained").performClick()
+        waitFor(hasText("Choose two cards to toss"))
+    }
+
+    @Test
     fun theRulesLeadToAFirstGameUnlessThereIsOneAlready() {
         val lesson = Lessons.all.last { it.track == Track.RULES }
         button("Learn to play").performClick()

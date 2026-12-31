@@ -35,9 +35,11 @@ import app.cribbagecoach.rules.cardsOf
 fun HomeScreen(
     hasGame: Boolean,
     isNewPlayer: Boolean,
+    knowsTheRules: Boolean,
     five: Round?,
     onContinue: () -> Unit,
     onNewGame: () -> Unit,
+    onGuidedGame: () -> Unit,
     onFive: () -> Unit,
     onLearn: () -> Unit,
     onScoring: () -> Unit,
@@ -62,10 +64,10 @@ fun HomeScreen(
             textAlign = TextAlign.Center,
         )
         TableText(
-            if (isNewPlayer) {
-                "New to cribbage? Start with the lessons, then play your first hand with every step explained."
-            } else {
-                "First to 121."
+            when {
+                !isNewPlayer -> "First to 121."
+                knowsTheRules -> "You know the rules. Now play your first game."
+                else -> "New to cribbage? Start with the lessons, then play your first hand with every step explained."
             },
             textAlign = TextAlign.Center,
         )
@@ -74,6 +76,11 @@ fun HomeScreen(
         when {
             hasGame -> {
                 MainButton("Continue your game", onContinue, full)
+                SideButton("Learn and practice", onLearn, full)
+                SideButton("New game", startNew, full)
+            }
+            isNewPlayer && knowsTheRules -> {
+                MainButton(GUIDED_GAME, onGuidedGame, full)
                 SideButton("Learn and practice", onLearn, full)
                 SideButton("New game", startNew, full)
             }

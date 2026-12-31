@@ -113,6 +113,7 @@ private fun Screen(
         Route.HOME -> HomeScreen(
             hasGame = model.hasGame,
             isNewPlayer = model.isNewPlayer,
+            knowsTheRules = model.knowsTheRules,
             five = model.five,
             onContinue = {
                 model.resumeGame()
@@ -120,6 +121,10 @@ private fun Screen(
             },
             onNewGame = {
                 model.newGame()
+                open(Route.GAME)
+            },
+            onGuidedGame = {
+                model.guidedGame()
                 open(Route.GAME)
             },
             onFive = { open(Route.FIVE) },

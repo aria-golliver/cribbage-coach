@@ -148,7 +148,7 @@ fun LessonDoneScreen(
             if (onGuidedGame == null) {
                 MainButton("Next: $next", onNext, full)
             } else {
-                MainButton("Play with every step explained", onGuidedGame, full)
+                MainButton(GUIDED_GAME, onGuidedGame, full)
                 SideButton("Next: $next", onNext, full)
             }
             SideButton("Back to all lessons", onClose, full)

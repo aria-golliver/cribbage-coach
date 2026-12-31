@@ -72,6 +72,21 @@ class LessonClaimsTest {
     }
 
     @Test
+    fun `the perfect hand is made up of what the text says`() {
+        val title = "The perfect hand"
+        val text = stepTitled<ReadStep>(title).text
+        assertTrue("scores ${scoreOf(title).total}:" in text, text)
+        val parts = mapOf("fifteens" to ShowKind.FIFTEEN, "four of a kind" to ShowKind.PAIR, "nobs" to ShowKind.NOBS)
+        parts.forEach { (name, kind) -> assertTrue("${pointsFor(title, kind)} for $name" in text, name) }
+    }
+
+    @Test
+    fun `the first board shows both pegs of each player`() {
+        val board = figureOf("A race to 121") as Figure.Board
+        assertTrue(board.youBefore < board.you && board.computerBefore < board.computer, "$board")
+    }
+
+    @Test
     fun `a caption that names points leaves none out`() {
         val named = Regex("""\b(\d+) points?\b""")
         val captions = allSteps.mapNotNull { placed ->

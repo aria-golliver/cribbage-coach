@@ -99,9 +99,9 @@ class LessonsTest {
             """\bnobs""" to "Nobs",
             """heels""" to "Heels",
             """the count\b""" to "Taking turns",
+            """\blead""" to "Taking turns",
             """say "?go\b""" to "Never past 31",
             """skunk""" to "Skunks",
-            """\blead""" to "The first card",
         )
         explainedIn.forEach { (word, title) ->
             val pattern = Regex(word, RegexOption.IGNORE_CASE)

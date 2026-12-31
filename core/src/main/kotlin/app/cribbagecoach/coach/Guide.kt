@@ -69,8 +69,8 @@ object Guide {
             laid.isEmpty() -> GuideNote(
                 "lead",
                 "You play first",
-                "The player who did not deal starts. You take turns laying a card and adding it to the count: " +
-                    "aces are 1 and face cards are 10. " +
+                "The player who did not deal starts, which is called leading. You take turns laying a card and " +
+                    "adding it to the count: aces are 1 and face cards are 10. " +
                     "The safest start is a 4 or lower, because no single card can bring that to 15.",
             )
             state.mustSayGo(Seat.YOU) -> GuideNote(

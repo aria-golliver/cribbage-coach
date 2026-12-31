@@ -27,6 +27,7 @@ import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.lessons.Lessons
+import app.cribbagecoach.lessons.Track
 import app.cribbagecoach.review.GameRecord
 import app.cribbagecoach.ui.theme.Palette
 
@@ -109,7 +110,7 @@ private fun Screen(
     when (route) {
         Route.HOME -> HomeScreen(
             hasGame = model.hasGame,
-            isNewPlayer = model.finishedLessons.isEmpty() && model.pastGames.isEmpty(),
+            isNewPlayer = model.isNewPlayer,
             five = model.five,
             onContinue = {
                 model.resumeGame()
@@ -201,12 +202,29 @@ private fun Screen(
                         // A page of its own, so that the lesson starts over the next time.
                         replace(Route.LESSON_DONE + id)
                     }
-                    LessonScreen(lesson, onFinished = finish, onClose = back)
+                    LessonScreen(
+                        lesson,
+                        start = model.stepsReached[id]?.takeIf { it in lesson.steps.indices } ?: 0,
+                        onStep = { model.reachStep(id, it) },
+                        onFinished = finish,
+                        onClose = back,
+                    )
                 }
                 Route.LESSON_DONE -> Lessons.byId(id)?.let { lesson ->
                     val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)
                     val goOn = { replace(if (next == null) Route.ENDGAME else Route.LESSON + next.id) }
-                    LessonDoneScreen(lesson, next?.title ?: ENDGAME, onNext = goOn, onClose = back)
+                    val playGuided = {
+                        model.guidedGame()
+                        replace(Route.GAME)
+                    }
+                    val isReadyToPlay = model.isNewPlayer && lesson == Lessons.all.last { it.track == Track.RULES }
+                    LessonDoneScreen(
+                        lesson,
+                        next?.title ?: ENDGAME,
+                        onNext = goOn,
+                        onGuidedGame = playGuided.takeIf { isReadyToPlay },
+                        onClose = back,
+                    )
                 }
                 Route.LAST_HAND -> Endgame.hands.find { it.id == id }?.let { hand ->
                     LastHandRoute(hand, model, open, back, replace)

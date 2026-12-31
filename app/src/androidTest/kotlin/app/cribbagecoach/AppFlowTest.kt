@@ -1,6 +1,7 @@
 package app.cribbagecoach
 
 import android.content.Context
+import android.view.WindowManager.LayoutParams
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -34,6 +35,7 @@ import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.lessons.PlayStep
 import app.cribbagecoach.lessons.QuizStep
 import app.cribbagecoach.lessons.ReadStep
+import app.cribbagecoach.lessons.Track
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.HandScorer
@@ -90,13 +92,53 @@ class AppFlowTest {
         button("Next").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         openFromList(lesson.title)
+        val question = lesson.steps[1] as QuizStep
+        button(question.options[question.answer]).performClick()
+        app.recreate()
+        compose.onNodeWithText(question.explanation).assertExists()
+
+        close()
+        open()
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
         compose.onNodeWithText(lesson.steps[1].title).assertExists()
 
-        button("Back").performClick()
+        button("Back").tapTwice()
         finish(lesson)
         button("Back to all lessons").performClick()
         openFromList(lesson.title)
         compose.onNodeWithText(lesson.steps.first().title).assertExists()
+    }
+
+    @Test
+    fun theReplyToAnAnswerComesIntoViewOnASmallScreen() {
+        val lesson = Lessons.all.first()
+        val question = lesson.steps[1] as QuizStep
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        button("Next").performClick()
+        app.onActivity { it.window.setLayout(LayoutParams.MATCH_PARENT, it.window.decorView.height / 2) }
+
+        button(question.options.first { it != question.options[question.answer] }).performScrollTo().performClick()
+        compose.onNodeWithText("Not quite").assertIsDisplayed()
+        button(question.options[question.answer]).performScrollTo().performClick()
+        compose.onNodeWithText("That's right").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRulesLeadToAFirstGameUnlessThereIsOneAlready() {
+        val lesson = Lessons.all.last { it.track == Track.RULES }
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        finish(lesson)
+        button("Play with every step explained").performClick()
+        waitFor(hasText("Choose two cards to toss"))
+        button("Got it").performClick()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        openFromList(lesson.title)
+        finish(lesson)
+        button("Play with every step explained").assertDoesNotExist()
     }
 
     private fun finish(lesson: Lesson) {
@@ -372,6 +414,12 @@ class AppFlowTest {
     }
 
     private fun button(text: String): SemanticsNodeInteraction = compose.onNode(hasText(text) and hasClickAction())
+
+    /** So quickly that the screen has not changed yet when the second tap arrives. */
+    private fun SemanticsNodeInteraction.tapTwice() {
+        val tap = checkNotNull(fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnUiThread { repeat(2) { tap() } }
+    }
 
     private fun card(card: Card): SemanticsNodeInteraction =
         compose.onNode(hasContentDescription(card.spokenName) and isSelectable())

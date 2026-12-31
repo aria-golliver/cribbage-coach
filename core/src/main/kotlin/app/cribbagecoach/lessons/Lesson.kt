@@ -105,8 +105,14 @@ sealed interface Figure {
     /** Cards laid in the play, each with the running count and anything it pegs. */
     data class Play(val sequence: List<PlayedCard>, val caption: String? = null) : Figure
 
-    /** The board with each player's pegs at these scores. */
-    data class Board(val you: Int, val computer: Int, val caption: String? = null) : Figure
+    /** The board at these scores. The back pegs hide under the front ones, unless the scores before are given. */
+    data class Board(
+        val you: Int,
+        val computer: Int,
+        val caption: String? = null,
+        val youBefore: Int = you,
+        val computerBefore: Int = computer,
+    ) : Figure
 
     /** Rows of something and what it is worth. */
     data class Table(val rows: List<Pair<String, String>>) : Figure

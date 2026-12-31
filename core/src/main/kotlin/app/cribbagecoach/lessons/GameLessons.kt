@@ -17,7 +17,13 @@ internal val howAGameGoes = Lesson(
                 "Pegs on a board keep the score, so scoring is often called pegging. Each player has two pegs. The " +
                     "front one is the score. The back one shows where it was before.",
             ),
-            figure = Figure.Board(you = 28, computer = 19, caption = "You have 28 points and the computer has 19."),
+            figure = Figure.Board(
+                you = 28,
+                computer = 19,
+                caption = "Red is you, with 28 points. Blue is the computer, with 19.",
+                youBefore = 22,
+                computerBefore = 12,
+            ),
         ),
         QuizStep(
             title = "Who deals first?",

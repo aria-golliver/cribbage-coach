@@ -190,15 +190,19 @@ fun Comment(feedback: Feedback) {
     PaperText(feedback.text)
 }
 
+/** Who deals, and so which way a toss goes. */
+fun whoseCrib(isDealer: Boolean): String =
+    if (isDealer) "You deal, so it's your crib." else "The computer deals, so it's their crib."
+
 /** Who deals and, once there is a score, what it is. */
 @Composable
 fun Circumstances(view: PlayerView) {
     Column {
         TableText(
             when {
-                !view.isToss -> if (view.isDealer) "You deal." else "The computer deals."
-                view.isDealer -> "You deal: it's your crib."
-                else -> "The computer deals: it's their crib."
+                view.isToss -> whoseCrib(view.isDealer)
+                view.isDealer -> "You deal."
+                else -> "The computer deals."
             },
             style = MaterialTheme.typography.bodyMedium,
         )

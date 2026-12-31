@@ -292,10 +292,7 @@ private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
     var selected by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
     var isDone by rememberSaveable { mutableStateOf(false) }
     step.board?.let { FigureView(it) }
-    TableText(
-        if (step.isDealer) "You deal, so this is your crib." else "The computer deals, so this is their crib.",
-        color = Palette.onTableSoft,
-    )
+    TableText(whoseCrib(step.isDealer), color = Palette.onTableSoft)
     CardRow(
         step.hand,
         markOf = { card ->

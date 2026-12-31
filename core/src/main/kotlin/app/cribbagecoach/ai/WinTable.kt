@@ -27,13 +27,16 @@ internal object WinTable {
     fun chance(score: Int, opponentScore: Int, isDealer: Boolean): Double =
         if (isDealer) dealerWins[score][opponentScore] else 1 - dealerWins[opponentScore][score]
 
-    /** What [points] more would add to the chance of winning at the scores in [view]. */
+    /**
+     * What [points] more would add to the chance of winning at the scores in [view]. They always count
+     * for a little, even in a game so nearly decided that the file shows no difference.
+     */
     fun worth(points: Double, view: PlayerView): Double {
         fun gain(more: Int) =
             chance(minOf(view.score + more, GAME_POINTS - 1), view.opponentScore, view.isDealer) -
                 chance(view.score, view.opponentScore, view.isDealer)
 
         val whole = points.toInt()
-        return gain(whole) + (points - whole) * (gain(whole + 1) - gain(whole))
+        return points / SCALE + gain(whole) + (points - whole) * (gain(whole + 1) - gain(whole))
     }
 }

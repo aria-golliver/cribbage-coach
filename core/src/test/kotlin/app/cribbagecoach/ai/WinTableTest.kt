@@ -52,6 +52,17 @@ class WinTableTest {
         assertEquals(aboutTwo, worth(1.5, you = 80, computer = 80), absoluteTolerance = 1e-9)
     }
 
+    /** Mistakes are put in order by what they cost, even in a game that is as good as over. */
+    @Test
+    fun `more points are worth more than fewer, and any are worth something`() {
+        for (mine in 0..99) for (theirs in 0..99) for (isDealer in listOf(true, false)) {
+            val view = tossAt(mine, theirs, "2S 5H 7D 9C 10C JD", isDealer)
+            val worths = listOf(0.5, 1.0, 2.5, 6.0, 12.0).map { WinTable.worth(it, view) }
+            assertTrue(worths.first() > 0, "$mine-$theirs")
+            assertTrue(worths.zipWithNext().all { (fewer, more) -> fewer < more }, "$mine-$theirs: $worths")
+        }
+    }
+
     @Test
     fun `it agrees with games played from the same scores`() {
         for ((dealer, other) in listOf(90 to 100, 110 to 110, 112 to 104, 115 to 115, 117 to 116, 118 to 119)) {

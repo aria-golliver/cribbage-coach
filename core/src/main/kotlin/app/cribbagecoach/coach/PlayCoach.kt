@@ -10,6 +10,9 @@ import app.cribbagecoach.rules.PlayerView
 /** The most average points given up that still count as [Verdict.FINE]. */
 private const val SMALL_COST = 1.2
 
+/** What passing up a win costs when the game cannot be lost any more. It is still the wrong card. */
+private const val LEAST_COST = 0.0001
+
 /** A reply worth this much is a run or better. */
 private const val SOME_REPLY = 3
 
@@ -29,7 +32,7 @@ internal class PlayCoach(private val view: PlayerView) : Study {
     override fun feedback(cards: List<Card>): Feedback {
         val yours = outlooks.first { it.card == cards.single() }
         val better = setOf(best.card)
-        val cost = endgame?.cost(yours) ?: WinTable.worth(best.net - yours.net, view)
+        val cost = endgame?.cost(yours)?.coerceAtLeast(LEAST_COST) ?: WinTable.worth(best.net - yours.net, view)
         return when (val verdict = verdict(yours)) {
             Verdict.BEST ->
                 Feedback(verdict, if (hasChoice) praise(yours) else "Your only play", explain(yours), emptySet())

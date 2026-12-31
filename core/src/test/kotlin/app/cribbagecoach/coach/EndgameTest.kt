@@ -203,7 +203,8 @@ class EndgameTest {
                     Verdict.COSTLY -> cost > 0.05 || canWinNow
                 }
                 assertTrue(allowed, "${option.cards} costs $cost: $feedback\n$view")
-                assertEquals(if (feedback.verdict == Verdict.BEST) 0.0 else cost, feedback.cost)
+                val least = if (feedback.verdict == Verdict.COSTLY) 0.0001 else 0.0
+                assertEquals(if (feedback.verdict == Verdict.BEST) 0.0 else maxOf(least, cost), feedback.cost)
             }
         }
     }
@@ -219,7 +220,9 @@ class EndgameTest {
             val study = Coach.study(view)
             assertTrue(winning.any { it.card in study.hint().cards }, "$view")
             for (other in others) {
-                assertEquals(Verdict.COSTLY, study.feedback(listOf(other.card)).verdict, "${other.card} on $view")
+                val feedback = study.feedback(listOf(other.card))
+                assertEquals(Verdict.COSTLY, feedback.verdict, "${other.card} on $view")
+                assertTrue(feedback.cost > 0, "${other.card} on $view")
             }
         }
     }

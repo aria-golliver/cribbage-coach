@@ -83,6 +83,12 @@ class LastHandClaimsTest {
                 val best = wins.getValue(hand.best)
                 best in 0.35..0.45 && wins.all { (toss, win) -> toss == hand.best || win < best / 2 }
             }
+            claim("The 7 and 8 help the computer's crib, but that is counted last\\.") {
+                val given = CribAverages.of(Rank.SEVEN, Rank.EIGHT, ownCrib = false)
+                // Only a game that goes on after your count could be lost to the crib.
+                given > CribAverages.of(Rank.EIGHT, Rank.KING, ownCrib = false) &&
+                    hand.chances().getValue(hand.best).run { won(Stage.LATER) < 0.1 * win }
+            }
             claim("When you are behind, take the best chance there is\\.") { hand.scores.you < hand.scores.computer }
         }
     }
@@ -92,17 +98,22 @@ class LastHandClaimsTest {
         val hand = handTitled("The play comes before the show")
         val chances = hand.chances()
         assertClaims(hand, hand.takeaway) {
-            claim("The computer needed only (\\d+), which it can easily peg before anyone counts\\.") { (points) ->
-                points.toInt() == hand.need.computer && chances.values.all { it.lost(Stage.PLAY) > 0.33 }
+            claim("You needed (\\d+) points, and the computer only (\\d+)\\.") { (you, computer) ->
+                PerSeat(you.toInt(), computer.toInt()) == hand.need
             }
+            claim("It can easily peg those before anyone counts") { chances.values.all { it.lost(Stage.PLAY) > 0.33 } }
             claim("the (\\d+) points in (\\S+) usually come too late\\.") { (points, cards) ->
                 cards == hand.left(hand.tempting) && points.toInt() == hand.pointsNow(hand.tempting) &&
                     chances.getValue(hand.tempting).lost(Stage.PLAY) > 0.5
             }
-            claim("Keep cards for the play instead: if you lead a 4 and a ten-card follows, the ace makes 15\\.") {
-                "ace-4" in hand.left(hand.best) &&
-                    PegScorer.score(cardsOf("4C KD AS")).map { it.kind } == listOf(PegKind.FIFTEEN)
+            claim("Keep cards for the play instead\\.") {
+                chances.getValue(hand.best).won(Stage.PLAY) > 2 * chances.getValue(hand.tempting).won(Stage.PLAY)
             }
+            claim("If you lead a 4 and a ten-card follows, the ace makes 15 for (\\d+)\\.") { (points) ->
+                val pegged = PegScorer.score(cardsOf("4C KD AS")).single()
+                "ace-4" in hand.left(hand.best) && pegged.kind == PegKind.FIFTEEN && pegged.points == points.toInt()
+            }
+            claim("The third point can come from a go or the last card\\.") { hand.need.you == 3 }
         }
     }
 

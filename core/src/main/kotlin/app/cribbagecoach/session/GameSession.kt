@@ -17,6 +17,7 @@ import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.ShowTurn
 import app.cribbagecoach.rules.viewFor
+import app.cribbagecoach.session.Narrator.WAIT
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
@@ -273,8 +274,10 @@ class GameSession(
             delay(pace.think)
             move(move)
         }
-        // A new game takes the place of this one, so all of this one has to be stored first.
-        if (game.phase == Phase.GAME_OVER) record.catchUp()
+        if (game.phase == Phase.GAME_OVER) {
+            record.catchUp()
+            _table.update { it.copy(isStored = true) }
+        }
         offerChoices()
     }
 
@@ -344,7 +347,6 @@ class GameSession(
 
     private companion object {
         const val LOG_LINES = 4
-        val WAIT = TableAction("One moment", enabled = false)
         val CARRY_ON = TableAction("Carry on")
 
         /**

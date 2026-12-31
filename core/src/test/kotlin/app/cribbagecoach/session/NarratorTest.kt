@@ -51,6 +51,5 @@ class NarratorTest {
         assertButton("Count the computer's crib", show.copy(counted = 2))
         assertButton("Deal the next hand", show.copy(counted = 3))
         assertButton("Count your crib", show.copy(dealer = Seat.YOU, counted = 2))
-        assertButton("Play again", show.copy(phase = Phase.GAME_OVER))
     }
 }

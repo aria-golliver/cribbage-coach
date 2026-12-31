@@ -4,6 +4,7 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.GameEngine
+import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.Seat
 import kotlin.random.Random
@@ -90,7 +91,7 @@ class GameSessionTest {
             assertEquals(saved, copy)
             val restored = session(copy)
             val table = restored.table.value
-            assertTrue(table.canChoose || table.action.enabled, "Stuck after restoring $saved")
+            assertTrue(table.canChoose || table.action.enabled || table.isStored, "Stuck after restoring $saved")
             assertEquals(table.game.scores.you >= saved.game.scores.you, true)
         }
     }
@@ -267,6 +268,19 @@ class GameSessionTest {
             sitting.settle()
             assertEquals(counted, sitting.table.game.counted)
         }
+    }
+
+    @Test
+    fun `a second tap on the button does not skip the final score`() = runTest {
+        val count = Hand.lead.copy(phase = Phase.SHOW, scores = PerSeat(GAME_POINTS - 1, 0))
+        val sitting = Sitting(this, SavedGame(count))
+        sitting.settle()
+        sitting.session.act()
+        advanceTimeBy(300)
+        assertEquals(Seat.YOU, sitting.table.game.winner)
+        assertFalse(sitting.table.isStored, "A new game can already take its place")
+        sitting.settle()
+        assertTrue(sitting.table.isStored)
     }
 
     @Test

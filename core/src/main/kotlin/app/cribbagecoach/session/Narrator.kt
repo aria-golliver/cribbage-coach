@@ -13,6 +13,9 @@ import app.cribbagecoach.rules.Skunk
 /** Puts what happens at the table into words. */
 internal object Narrator {
 
+    /** The main button while something is in motion, and once the game is over, when it has nothing left to do. */
+    val WAIT = TableAction("One moment", enabled = false)
+
     /** One line for each thing worth saying, in order. */
     fun describe(events: List<GameEvent>): List<String> {
         val lines = mutableListOf<String>()
@@ -69,7 +72,7 @@ internal object Narrator {
             null -> TableAction("Deal the next hand")
             else -> TableAction("Count ${game.shownHand(turn).describe()}")
         }
-        Phase.GAME_OVER -> TableAction("Play again")
+        Phase.GAME_OVER -> WAIT
     }
 
     private fun dealCut(event: GameEvent.DealCut): String {

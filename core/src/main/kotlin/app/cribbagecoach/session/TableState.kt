@@ -73,6 +73,8 @@ data class TableState(
     val canTakeBack: Boolean = false,
     /** An explanation that holds the game up until it is dismissed. */
     val note: GuideNote? = null,
+    /** True once a finished game has been stored, so that another one can take its place. */
+    val isStored: Boolean = false,
 ) {
     val count: Int get() = laid.sumOf { it.card.rank.value }
 }

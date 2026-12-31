@@ -101,7 +101,8 @@ fun GameScreen(
                 }
                 if (!isAnswering) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (isOver(table.game) && table.action.enabled) {
+                        // A hand that nobody has won is not stored. It ends when the usual button would come on.
+                        if (isOver(table.game) && (table.isStored || table.action.enabled)) {
                             whenOver()
                         } else {
                             if (table.canAskForHint) SideButton("Hint", session::askForHint)

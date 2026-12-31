@@ -415,8 +415,8 @@ internal val countingAHand = Lesson(
         ReadStep(
             title = "The perfect hand",
             text = paragraphs(
-                "The best hand there is scores 29. You hold three fives and a jack. The starter is the last 5, in " +
-                    "the same suit as your jack.",
+                "The best hand there is scores 29: 16 for fifteens, 12 for four of a kind and 1 for nobs. You hold " +
+                    "three fives and a jack. The starter is the last 5, in the same suit as your jack.",
                 "Plenty of players never see one, so take a photo if you do.",
             ),
             figure = Figure.Count(cardsOf("5C 5D 5S JH"), starter = Card.parse("5H")),

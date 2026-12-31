@@ -50,6 +50,18 @@ class DecisionTest {
         assertTrue(restored.canDecide)
     }
 
+    @Test
+    fun `cards are captioned when there was a better choice, and only then`() {
+        fun marksAfter(chosen: String): Map<String, CardMark> {
+            val answered = runBlocking { select(chosen, this).apply { decide {} } }
+            return answered.view.hand.associate { it.code to answered.markOf(it) }.filterValues { it != CardMark.NONE }
+        }
+        val best = mapOf("2S" to CardMark.GOOD_CHOICE, "3H" to CardMark.GOOD_CHOICE)
+        assertEquals(best, marksAfter("3H 2S"))
+        assertEquals(mapOf("2S" to CardMark.BOTH, "3H" to CardMark.BETTER, "5D" to CardMark.YOURS), marksAfter("5D 2S"))
+        assertTrue(best.values.all { it.caption == null })
+    }
+
     private fun toss(hand: String): PlayerView = DiscardDrill(cardsOf(hand), isDealer = true).view
 
     private fun select(cards: String, scope: CoroutineScope) =

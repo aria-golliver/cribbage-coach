@@ -37,8 +37,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.cribbagecoach.R
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.Rank
@@ -48,8 +50,22 @@ import app.cribbagecoach.ui.theme.Palette
 
 private const val CARD_RATIO = 1.42f
 
-/** How a card is drawn when it means something to the task at hand. */
-enum class CardMark { NONE, SELECTED, HIGHLIGHTED, ANSWER, FADED }
+/** How a card is drawn when it means something to the task at hand, and what it says below the card. */
+enum class CardMark(val caption: String? = null, val isChosen: Boolean = false) {
+    NONE,
+    SELECTED(isChosen = true),
+    HIGHLIGHTED,
+    ANSWER,
+    FADED,
+
+    /** The player's choice, when it was as good as any. */
+    GOOD_CHOICE(isChosen = true),
+
+    /** The player's choice next to a better one. A card can belong to both. */
+    YOURS("Yours", isChosen = true),
+    BETTER("Better"),
+    BOTH("Both", isChosen = true),
+}
 
 fun cardHeight(width: Dp): Dp = width * CARD_RATIO
 
@@ -60,8 +76,9 @@ fun CardFace(card: Card, width: Dp, modifier: Modifier = Modifier, mark: CardMar
     val shape = cardShape(width)
     val thick = width * 0.05f + 1.dp
     val outline = when (mark) {
-        CardMark.SELECTED, CardMark.HIGHLIGHTED -> Modifier.border(thick, Palette.action, shape)
-        CardMark.ANSWER -> Modifier.border(thick, Palette.good, shape)
+        CardMark.SELECTED, CardMark.HIGHLIGHTED, CardMark.YOURS -> Modifier.border(thick, Palette.action, shape)
+        CardMark.ANSWER, CardMark.GOOD_CHOICE, CardMark.BETTER, CardMark.BOTH ->
+            Modifier.border(thick, Palette.good, shape)
         else -> Modifier.border(1.dp, if (card.suit.isRed) Color(0xFFFFC4D6) else Color(0xFFCFC4EE), shape)
     }
     Box(
@@ -197,7 +214,7 @@ private val LIFT = 14.dp
 @Composable
 private fun TappableCard(card: Card, width: Dp, mark: CardMark, onTap: ((Card) -> Unit)?) {
     if (onTap == null) {
-        CardFace(card, width, mark = mark)
+        CaptionedCard(card, width, mark)
         return
     }
     val lift by animateDpAsState(if (mark == CardMark.SELECTED) LIFT else 0.dp, label = "lift")
@@ -206,13 +223,39 @@ private fun TappableCard(card: Card, width: Dp, mark: CardMark, onTap: ((Card) -
             .offset(y = -lift)
             .clip(cardShape(width))
             .selectable(
-                selected = mark == CardMark.SELECTED,
+                selected = mark.isChosen,
                 enabled = mark != CardMark.FADED,
                 role = Role.Checkbox,
                 onClick = { onTap(card) },
             ),
     ) {
         CardFace(card, width, mark = mark)
+    }
+}
+
+@Composable
+private fun CaptionedCard(card: Card, width: Dp, mark: CardMark) {
+    val spoken = listOfNotNull(card.spokenName, mark.caption).joinToString(", ")
+    Column(
+        Modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            if (mark.isChosen) selected = true
+        },
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterHorizontally,
+    ) {
+        CardFace(card, width, mark = mark)
+        if (mark.caption != null) {
+            val style = MaterialTheme.typography.labelMedium
+            // As large as the font setting asks for, as long as it stays below its card.
+            val size = with(LocalDensity.current) { minOf(style.fontSize.toDp(), width * 0.3f).toSp() }
+            Text(
+                mark.caption,
+                style = style.copy(fontSize = size, lineHeight = size * 1.3f, letterSpacing = 0.sp),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 

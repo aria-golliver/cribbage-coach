@@ -118,10 +118,12 @@ class Decision(
     }
 }
 
-/** Sets apart the cards that were best from the ones that were [chosen]. */
-fun Feedback.markOf(card: Card, chosen: List<Card>): CardMark = when (card) {
-    in better -> CardMark.ANSWER
-    in chosen -> if (verdict == Verdict.BEST) CardMark.ANSWER else CardMark.SELECTED
+/** Tells the cards that were [chosen] from those of a better choice, if there was one. */
+fun Feedback.markOf(card: Card, chosen: List<Card>): CardMark = when {
+    card in chosen && verdict == Verdict.BEST -> CardMark.GOOD_CHOICE
+    card in chosen && card in better -> CardMark.BOTH
+    card in chosen -> CardMark.YOURS
+    card in better -> CardMark.BETTER
     else -> CardMark.NONE
 }
 
@@ -149,7 +151,7 @@ fun DecisionView(decision: Decision, isFromGame: Boolean = false) {
                 Comment(feedback)
             }
         }
-        Position(view, markOf = decision::markOf, onTap = decision::tap)
+        Position(view, markOf = decision::markOf, onTap = if (feedback == null) decision::tap else null)
         // Late in a game the score has a say, and averages alone would tell a different story.
         if (feedback != null && decision.isDiscard && !view.isLate) {
             Comparison(view, decision.selected.toSet())

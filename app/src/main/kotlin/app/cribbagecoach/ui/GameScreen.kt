@@ -436,7 +436,7 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
                 markOf = { card ->
                     when {
                         card in table.selected -> CardMark.SELECTED
-                        card in table.hint?.cards.orEmpty() -> CardMark.HIGHLIGHTED
+                        card in table.hint?.cards.orEmpty() -> CardMark.ANSWER
                         table.scene == Scene.PLAY && card !in playable -> CardMark.FADED
                         else -> CardMark.NONE
                     }

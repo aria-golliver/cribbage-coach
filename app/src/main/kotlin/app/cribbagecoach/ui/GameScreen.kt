@@ -4,8 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +38,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -459,7 +458,8 @@ private fun Note(note: GuideNote, place: Alignment, onDismiss: () -> Unit) {
             .fillMaxSize()
             // Dims past the edges too, because this box stops short of the system bars.
             .drawBehind { drawRect(Palette.shade, Offset(-size.width, -size.height), size * 3f) }
-            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = false) {}
+            // Keeps the table behind it from being touched.
+            .pointerInput(Unit) {}
             .padding(16.dp),
         contentAlignment = place,
     ) {

@@ -29,9 +29,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -56,6 +58,8 @@ fun withRedSuits(text: String, red: Color): AnnotatedString = buildAnnotatedStri
     }
     append(text.substring(end))
 }
+
+fun inPoints(n: Int): String = if (n == 1) "1 point" else "$n points"
 
 /** Has a screen reader read this out as soon as it changes. */
 fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
@@ -174,8 +178,10 @@ fun ScorePad(onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
         for (points in 0..MOST_IN_A_HAND) {
             Surface(
                 onClick = { onPick(points) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    .semantics { contentDescription = "$points points" },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                    contentDescription = inPoints(points)
+                    role = Role.Button
+                },
                 shape = RoundedCornerShape(10.dp),
                 color = Palette.raised,
                 contentColor = Palette.onTable,

@@ -1,13 +1,13 @@
 package app.cribbagecoach
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -314,8 +313,9 @@ class AppFlowTest {
 
     @Test
     fun settingsAndTheScoringChartOpenAndClose() {
-        // Two taps before the page is up still open it only once.
-        button("Settings").performScrollTo().performTouchInput { repeat(2) { click() } }
+        // Two taps that both arrive before the page is up still open it only once.
+        val open = checkNotNull(button("Settings").fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnUiThread { repeat(2) { open() } }
         button("Count my own hands").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         button("Scoring chart").performScrollTo().performClick()

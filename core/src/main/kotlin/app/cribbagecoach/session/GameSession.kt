@@ -220,8 +220,8 @@ class GameSession(
 
     /** What the coach has to say about a choice, if anything. */
     private suspend fun commentOn(made: MadeChoice): Feedback? {
-        // Someone who did as the coach said has already been told why.
-        if (!coaching || made.followsAdvice) return null
+        // Someone who did as the coach said has already been told why, and a last card needs no explaining.
+        if (!coaching || made.followsAdvice || made.hadNothingElse) return null
         val comment = made.feedback.await()
         if (comment.verdict == Verdict.COSTLY) delay(SECOND_TAP)
         // The coach may have been turned off in the meantime.

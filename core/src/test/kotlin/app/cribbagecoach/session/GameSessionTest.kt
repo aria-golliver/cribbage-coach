@@ -3,7 +3,9 @@ package app.cribbagecoach.session
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.GAME_POINTS
+import app.cribbagecoach.rules.GameAction
 import app.cribbagecoach.rules.GameEngine
+import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.Seat
@@ -165,6 +167,30 @@ class GameSessionTest {
             advanceUntilIdle()
             assertEquals(coach, session.table.value.feedback != null)
         }
+    }
+
+    @Test
+    fun `the coach says why no other card could be played, unless there was no other`() = runTest {
+        fun GameState.afterPlays(cards: String) =
+            cardsOf(cards).fold(this) { game, card -> game.after(GameAction.PlayCard(game.play!!.turn, card)) }
+
+        // The count is 25, so of the 5 and the 10 only the 5 fits.
+        val oneFits = Hand.lead.afterPlays("2S JC 3H QC")
+        val oneIsLeft = Hand.twentyOne.afterPlays("10C JC")
+        val twoKingsAreLeft = Hand.toss.after(
+            GameAction.Discard(Seat.YOU, cardsOf("2S 3H")),
+            GameAction.Discard(Seat.COMPUTER, cardsOf("8H 8S")),
+            GameAction.CutStarter,
+        ).afterPlays("5D JC 10C").after(GameAction.SayGo(Seat.COMPUTER)).afterPlays("7C")
+
+        val comments = listOf(oneFits to "5D", oneIsLeft to "5D", twoKingsAreLeft to "KH").map { (game, card) ->
+            val sitting = Sitting(this, SavedGame(game))
+            sitting.choose(card)
+            sitting.settle()
+            assertEquals(game.inHand(Seat.YOU) - Card.parse(card), sitting.table.game.inHand(Seat.YOU))
+            sitting.table.feedback?.title
+        }
+        assertEquals(listOf("You chose ${cardsOf("5D")}", null, null), comments)
     }
 
     @Test

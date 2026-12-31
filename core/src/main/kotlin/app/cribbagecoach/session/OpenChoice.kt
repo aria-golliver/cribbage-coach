@@ -56,4 +56,7 @@ internal class MadeChoice(
 
     /** False when there was nothing to choose, because all the cards that could be played were of one rank. */
     val isReal: Boolean get() = view.isToss || view.playable.distinctBy { it.rank }.size > 1
+
+    /** True when the player had only this card left, or only others of the same rank. */
+    val hadNothingElse: Boolean get() = view.hand.distinctBy { it.rank }.size == 1
 }

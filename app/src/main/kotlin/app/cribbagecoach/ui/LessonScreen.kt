@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -14,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -138,15 +141,21 @@ private fun StepBody(step: LessonStep, onSolved: () -> Unit) {
     }
 }
 
-/** How an answer went. A wrong one that can still be put right gets something to think about. */
+/**
+ * How an answer went. It comes into view by itself, and again for each new [occasion]. A wrong answer that can still
+ * be put right gets something to think about.
+ */
 @Composable
 private fun Reply(
     title: String,
     text: String,
     isRight: Boolean,
     mood: Mood = if (isRight) Mood.CHEERING else Mood.SORRY,
+    occasion: Any? = null,
 ) {
-    CoachSays(mood, paper = Modifier.announced()) {
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(occasion) { place.bringIntoView() }
+    CoachSays(mood, Modifier.bringIntoViewRequester(place), paper = Modifier.announced(), occasion = occasion) {
         PaperText(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -374,6 +383,6 @@ private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
     when {
         isDone -> Reply("That's right", step.explanation, isRight = true)
         wrong.isNotEmpty() ->
-            CoachSays(Mood.THINKING, paper = Modifier.announced()) { PaperText("Not quite. Have another go.") }
+            Reply("Not quite", "Have another go.", isRight = false, Mood.THINKING, occasion = wrong)
     }
 }

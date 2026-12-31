@@ -26,8 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,7 +65,12 @@ fun LessonScreen(
         Progress(index.toFloat() / lesson.steps.size)
         key(index) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier
+                    .weight(1f)
+                    // Has a screen reader say which step this is as soon as it appears.
+                    .semantics { paneTitle = step.title }
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 CoachSays(
@@ -395,7 +403,7 @@ private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
                     wrong = wrong + i
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
             enabled = !isDone && i !in wrong,
             shape = MaterialTheme.shapes.medium,
             color = if (isAnswer) Palette.action else Palette.raised,

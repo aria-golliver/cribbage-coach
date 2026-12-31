@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.cribbagecoach.rules.FullDeck
+import app.cribbagecoach.rules.GameEngine
+import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.session.SavedGame
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,6 +45,29 @@ class AppViewModelTest {
             assertTrue(model.hasGame)
             model.leaveTable()
             assertFalse(model.hasGame)
+        }
+    }
+
+    @Test
+    fun theClosingGameGoesOnWhereItWasLeftUntilItIsOver() {
+        val store = Store(preferences, folder.root)
+        val hand = GameEngine().newGame(Seat.YOU, FullDeck)
+        store.closingGame = SavedGame(hand)
+        val model = onMain { AppViewModel(store) }
+        assertTrue(model.hasClosingGame)
+        onMain { model.startClosingGame() }
+        assertEquals(hand, model.levelGame?.saved?.game)
+
+        store.closingGame = SavedGame(aboutToEnd())
+        val session = onMain {
+            model.startClosingGame()
+            checkNotNull(model.levelGame).session
+        }
+        runBlocking { withTimeout(10_000) { session.table.first { it.isStored } } }
+        onMain {
+            assertEquals(1, model.pastGames.size)
+            assertTrue(LevelGame.CLOSING in model.finishedLessons)
+            assertFalse(AppViewModel(store).hasClosingGame)
         }
     }
 

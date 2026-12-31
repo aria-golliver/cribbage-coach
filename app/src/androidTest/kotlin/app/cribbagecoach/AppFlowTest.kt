@@ -209,6 +209,21 @@ class AppFlowTest {
     }
 
     /** All that Android keeps when it closes an app in the background is which page was open and how far down it was. */
+    @Test
+    fun theClosingGameStaysFinishedAfterAndroidHasClosedTheApp() {
+        close()
+        Store(preferences, context.filesDir).closingGame = SavedGame(aboutToEnd())
+        open()
+        button("Learn to play").performClick()
+        openFromList("The endgame")
+        openFromList("A close finish")
+        waitFor(hasText("How it went"))
+        closeInTheBackground()
+        waitFor(hasText(" won, ", substring = true))
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasText("A close finish") and hasContentDescription("Finished")).assertExists()
+    }
+
     private fun closeInTheBackground() {
         app.onActivity { it.viewModelStore.clear() }
         app.recreate()

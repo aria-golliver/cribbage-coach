@@ -24,7 +24,6 @@ import app.cribbagecoach.review.Practice
 import app.cribbagecoach.review.Question
 import app.cribbagecoach.review.Round
 import app.cribbagecoach.rules.GameEngine
-import app.cribbagecoach.rules.GameState
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.session.GameSession
 import app.cribbagecoach.session.SavedGame
@@ -155,19 +154,25 @@ class AppViewModel(private val store: Store) : ViewModel() {
     suspend fun readPastGames(): List<GameRecord> =
         withContext(Dispatchers.IO) { store.pastGames.mapNotNull(store::pastGame) }
 
-    fun startLastHand(hand: LastHand) = startLevel(hand.id, hand.start)
+    fun startLastHand(hand: LastHand) = startLevel(hand.id, SavedGame(hand.start)) {}
 
-    /** Kept with the player's other games once it is over. */
-    fun startClosingGame() = startLevel(LevelGame.CLOSING, Endgame.closingGame()) {
-        if (it.game.phase == Phase.GAME_OVER) {
-            keep(it)
-            finishLesson(LevelGame.CLOSING)
+    /** Whether there is a closing game to go back to. */
+    val hasClosingGame: Boolean get() = levelGame != null || store.closingGame != null
+
+    /** Goes on with the closing game if it has begun. Once it is over, it is kept with the player's other games. */
+    fun startClosingGame() =
+        startLevel(LevelGame.CLOSING, store.closingGame ?: SavedGame(Endgame.closingGame())) {
+            val isOver = it.game.phase == Phase.GAME_OVER
+            if (isOver) {
+                keep(it)
+                finishLesson(LevelGame.CLOSING)
+            }
+            store.closingGame = it.takeUnless { isOver }
         }
-    }
 
     /** Always against the same computer and with the coach, whatever the settings say. */
-    private fun startLevel(id: String, start: GameState, onMove: (SavedGame) -> Unit = {}) {
-        val saved = mutableStateOf(SavedGame(start))
+    private fun startLevel(id: String, game: SavedGame, onMove: (SavedGame) -> Unit) {
+        val saved = mutableStateOf(game)
         val session = levelTable.open(saved.value, settings.copy(level = Level.STANDARD, coach = true)) {
             saved.value = it
             onMove(it)

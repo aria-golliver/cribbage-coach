@@ -32,6 +32,7 @@ import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.lessons.TossOdds
 import app.cribbagecoach.rules.Seat
+import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -114,8 +115,11 @@ fun ClosingGameScreen(
 ) {
     val opening = Remark(
         CLOSING_GAME,
-        "You each need 11 points, so this game will not last long. Before you toss, work out who counts first and " +
-            "what each of you needs.",
+        if (game.saved.game.phase == Phase.CUT_FOR_DEAL) {
+            "This is a whole game, but it will not last long. You each need 11 points."
+        } else {
+            "Before you toss, work out who counts first and what each of you needs."
+        },
     )
     GameScreen(
         session = game.session,

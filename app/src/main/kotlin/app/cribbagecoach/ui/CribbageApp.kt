@@ -180,14 +180,20 @@ private fun Screen(
             },
             onClose = back,
         )
-        Route.CLOSING_GAME -> model.levelGame?.let { game ->
-            ClosingGameScreen(
-                game,
-                onReview = lookBack,
-                onDone = back,
-                onScoring = { open(Route.SCORING) },
-                onClose = back,
-            )
+        Route.CLOSING_GAME -> {
+            val game = model.levelGame
+            if (game == null) {
+                // Back after the app was closed in the background.
+                LaunchedEffect(Unit) { model.startClosingGame() }
+            } else {
+                ClosingGameScreen(
+                    game,
+                    onReview = lookBack,
+                    onDone = back,
+                    onScoring = { open(Route.SCORING) },
+                    onClose = back,
+                )
+            }
         }
         Route.FIVE -> TodaysFiveScreen(model.five, model::startFive, model::answerInFive, onClose = back)
         Route.MISTAKES -> MistakesScreen(model.practice.own, model::answerInOwn, onClose = back)
@@ -287,18 +293,16 @@ private fun LastHandRoute(
     }
 }
 
-/**
- * Once Android has closed the app in the background, a page can be left of a game that is not there any more: one that
- * was over by then, or the closing game of the level, which is only stored at its end.
- */
+/** If a game was over by the time Android closed the app in the background, its table is not there any more. */
 private fun MutableList<String>.leaveLostGames(model: AppViewModel) {
-    if (model.session == null && !model.hasGame) {
-        // The final score was on the screen, so go on with the page that tells how the game went.
-        val lastGame = model.pastGames.firstOrNull()
-        if (last() == Route.GAME && lastGame != null) this[lastIndex] = Route.REVIEW + lastGame
-        remove(Route.GAME)
-    }
-    if (model.levelGame == null) remove(Route.CLOSING_GAME)
+    val lost = listOfNotNull(
+        Route.GAME.takeIf { model.session == null && !model.hasGame },
+        Route.CLOSING_GAME.takeIf { !model.hasClosingGame },
+    )
+    // If the final score was on the screen, go on with the page that tells how the game went.
+    val lastGame = model.pastGames.firstOrNull()
+    if (last() in lost && lastGame != null) this[lastIndex] = Route.REVIEW + lastGame
+    removeAll(lost)
 }
 
 private val StackSaver = listSaver<SnapshotStateList<String>, String>(

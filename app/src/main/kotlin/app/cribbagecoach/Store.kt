@@ -28,10 +28,17 @@ class Store(private val preferences: SharedPreferences, private val folder: File
 
     /** The game in progress, or null when there isn't one. */
     var game: SavedGame?
-        get() = decode(preferences.getString("game", null), SavedGame.serializer())
-        set(value) = preferences.edit {
-            putString("game", value?.let { json.encodeToString(SavedGame.serializer(), it) })
-        }
+        get() = readGame("game")
+        set(value) = writeGame("game", value)
+
+    /** The same for the game that closes the endgame level. */
+    var closingGame: SavedGame?
+        get() = readGame("closing")
+        set(value) = writeGame("closing", value)
+
+    private fun readGame(key: String) = decode(preferences.getString(key, null), SavedGame.serializer())
+    private fun writeGame(key: String, game: SavedGame?) =
+        preferences.edit { putString(key, game?.let { json.encodeToString(SavedGame.serializer(), it) }) }
 
     var finishedLessons: Set<String>
         get() = preferences.getStringSet("lessons", null).orEmpty().toSet()

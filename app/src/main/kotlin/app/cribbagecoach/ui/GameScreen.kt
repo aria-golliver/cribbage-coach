@@ -66,8 +66,8 @@ import app.cribbagecoach.session.describe
 import app.cribbagecoach.ui.theme.Palette
 
 /**
- * The table. The coach has the [opening] to say before the player's next toss. Once a game [isOver], the buttons in
- * [whenOver] take the place of the usual ones.
+ * The table. The coach has the [opening] to say before the cut for the deal and before a toss. Once a game [isOver],
+ * the buttons in [whenOver] take the place of the usual ones.
  */
 @Composable
 fun GameScreen(
@@ -93,10 +93,9 @@ fun GameScreen(
                 if (counting) {
                     CountPanel(table, isAnswering, hasCoach, session::submitCount, Modifier.weight(1f))
                 } else {
-                    val isTossing = table.scene == Scene.DISCARD && !table.game.hasTossed(Seat.YOU)
                     // Without a gap, because the play area leaves one for the shadow of its paper.
                     Column(Modifier.weight(1f)) {
-                        PlayArea(table, opening.takeIf { isTossing }, hasCoach, Modifier.weight(1f))
+                        PlayArea(table, opening, hasCoach, Modifier.weight(1f))
                         YourHand(table, session::tap)
                     }
                 }
@@ -187,10 +186,11 @@ private fun Flash(flash: ScoreFlash, modifier: Modifier) {
 }
 
 @Composable
-private fun DealCut(game: GameState, hasCoach: Boolean, modifier: Modifier) {
+private fun DealCut(game: GameState, opening: Remark?, hasCoach: Boolean, modifier: Modifier) {
     val cut = game.dealCut
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-        Instruction("Cut the deck to see who deals first. The lower card deals, and aces are low.", hasCoach)
+        val cutting = "Cut the deck to see who deals first. The lower card deals, and aces are low."
+        Instruction(cutting, hasCoach, opening)
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Labelled("You") { if (cut == null) CardBack(CUT_CARD) else CardFace(cut.you, CUT_CARD) }
             Labelled("Computer") { if (cut == null) CardBack(CUT_CARD) else CardFace(cut.computer, CUT_CARD) }
@@ -202,9 +202,15 @@ private val CUT_CARD = 72.dp
 
 /** What to do next, from Peggy if the coach is on. */
 @Composable
-private fun Instruction(text: String, hasCoach: Boolean) {
+private fun Instruction(text: String, hasCoach: Boolean, opening: Remark? = null) {
     if (hasCoach) {
-        CoachSays(Mood.HAPPY) { PaperText(text, style = MaterialTheme.typography.bodyLarge) }
+        CoachSays(Mood.HAPPY) {
+            if (opening != null) {
+                PaperText(opening.title, style = MaterialTheme.typography.titleMedium)
+                PaperText(opening.text, style = MaterialTheme.typography.bodyLarge)
+            }
+            PaperText(text, style = MaterialTheme.typography.bodyLarge)
+        }
     } else {
         TableText(text)
     }
@@ -219,12 +225,13 @@ private fun Instruction(text: String, hasCoach: Boolean) {
 private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val isShort = maxHeight < 308.dp
+        val isTossing = table.scene == Scene.DISCARD && !table.game.hasTossed(Seat.YOU)
         Column(Modifier.fillMaxSize()) {
             // Weighted, so it only gets the height that the rest does not need.
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val centered = Modifier.align(Alignment.Center).verticalScroll(rememberScrollState())
                 when (table.scene) {
-                    Scene.CUT_FOR_DEAL -> DealCut(table.game, hasCoach, centered)
+                    Scene.CUT_FOR_DEAL -> DealCut(table.game, opening, hasCoach, centered)
                     Scene.GAME_OVER -> Result(table.game, centered)
                     else -> TheirSide(table.game, Modifier.allOrNothing())
                 }
@@ -232,7 +239,9 @@ private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, mod
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
             Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
                 // Two lines are set aside for the log, so that the table does not jump about.
-                Remarks(table, opening, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
+                Remarks(table, opening.takeIf { isTossing }, isShort) {
+                    Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp))
+                }
             }
         }
     }

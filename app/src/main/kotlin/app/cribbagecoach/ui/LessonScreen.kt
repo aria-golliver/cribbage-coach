@@ -287,11 +287,7 @@ private fun Count(step: CountStep, onSolved: () -> Unit) {
             })
         }
         else -> {
-            Reply(
-                if (said == total) "$total is right" else "You said $said. It's $total.",
-                step.explanation,
-                isRight = said == total,
-            )
+            Reply(countReply(said, total), step.explanation, isRight = said == total)
             CountBreakdown(step.hand, step.starter, step.isCrib)
         }
     }

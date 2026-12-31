@@ -87,7 +87,7 @@ fun CountDrillScreen(onClose: () -> Unit) {
                 val isRight = said == total
                 CoachSays(if (isRight) Mood.CHEERING else Mood.SORRY) {
                     PaperText(
-                        if (isRight) "$total is right" else "You said $said. It's $total.",
+                        countReply(said, total),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isRight) Palette.good else Palette.caution,
                     )

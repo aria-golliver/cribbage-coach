@@ -239,3 +239,7 @@ fun ScorePad(onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
 }
 
 private const val MOST_IN_A_HAND = 29
+
+/** What the app says to a score picked on the [ScorePad]. */
+fun countReply(said: Int, total: Int): String =
+    if (said == total) "$total is right!" else "You said $said. It's $total."

@@ -214,7 +214,7 @@ class AppFlowTest {
                 is CountStep -> {
                     val total = HandScorer.points(step.hand, step.starter, step.isCrib)
                     compose.onNodeWithContentDescription("$total points").performScrollTo().performClick()
-                    compose.onNodeWithText("$total is right").assertExists()
+                    compose.onNodeWithText("$total is right!").assertExists()
                 }
                 is DiscardStep -> {
                     for (c in step.best) card(c).performScrollTo().performClick()

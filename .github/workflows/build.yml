@@ -23,7 +23,7 @@ jobs:
       - name: Test and check
         run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
 
-      # Needs the secrets SIGNING_KEY and SIGNING_PASSWORD. "Signing" in README.md says how to set them.
+      # Signed with the secrets SIGNING_KEY and SIGNING_PASSWORD, if there are any. See "Signing" in README.md.
       - name: Build the app
         id: app
         env:

@@ -9,13 +9,13 @@ then the strategy. It works offline and asks for no permissions.
   waits, and you can take it back. Turn her off in Settings.
 - **Review**: after each game, how many of your choices were as good as any, and the three that cost the most. The
   last 50 games are kept.
-- **Practice**: endless hands to count, discards to choose and cards to play. There are five new questions each day,
-  and your own mistakes come back until you get them right.
+- **Practice**: endless hands to count, discards to choose and cards to play. Your own mistakes come back until you
+  get them right. There are five questions for each day, first the mistakes that are due and then new ones.
 
 ## Install
 
-Copy `cribbage-coach.apk` to a phone running Android 8 or later and open it. Android asks you to allow
-installs from wherever you opened it, because the app did not come from a store.
+Build `app-release.apk` as described below, copy it to a phone running Android 8 or later and open it. Android asks
+you to allow installs from wherever you opened it, because the app did not come from a store.
 
 ## Build
 
@@ -24,7 +24,7 @@ Open this folder in Android Studio and press Run, or from a terminal with the An
 ```
 ./gradlew :app:installDebug      # build and install on a connected phone
 ./gradlew :app:assembleRelease   # smaller, faster APK in app/build/outputs/apk/release
-./gradlew test                   # rules, computer player, coach, lessons and colors
+./gradlew test                   # everything that can be tested without a phone
 ./gradlew connectedDebugAndroidTest   # uses the app like a person would; needs an emulator
 ```
 
@@ -49,8 +49,9 @@ To make a new key, choose a password and run:
 keytool -genkeypair -keystore cribbage-coach.jks -storetype PKCS12 -alias cribbage-coach -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Cribbage Coach"
 ```
 
-GitHub tests every push and builds the app, in `.github/workflows/build.yml`. To have it signed and kept with
-the run, add two secrets to the repository, under Settings, Secrets and variables, Actions:
+On every push, GitHub runs the tests that need no phone and builds the app, in `.github/workflows/build.yml`. To
+have it signed and kept with the run, add two secrets to the repository, under Settings, Secrets and variables,
+Actions:
 
 | Secret | What goes in it |
 | --- | --- |

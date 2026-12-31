@@ -43,6 +43,7 @@ import app.cribbagecoach.rules.cardsOf
 import app.cribbagecoach.session.SavedGame
 import java.io.File
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -219,6 +220,19 @@ class AppFlowTest {
         for (c in cardsOf("KH 3C 6D 2S KS QS")) card(c).assertExists()
         compose.onNodeWithText("Choose two cards to toss").assertExists()
         playUntil(hasText("Deal the next hand"))
+    }
+
+    @Test
+    fun anExplanationLeavesTheCountInViewOnASmallScreen() {
+        button("Learn to play").performClick()
+        openFromList("Play with every step explained")
+        app.onActivity {
+            it.window.setLayout(LayoutParams.MATCH_PARENT, (600 * it.resources.displayMetrics.density).toInt())
+        }
+        playUntil(hasText("Look for points"))
+        val explanation = button("Got it").fetchSemanticsNode().boundsInRoot
+        val count = compose.onNodeWithText("Count").fetchSemanticsNode().boundsInRoot
+        assertTrue("The count at $count is behind the explanation", count.top > explanation.bottom)
     }
 
     @Test

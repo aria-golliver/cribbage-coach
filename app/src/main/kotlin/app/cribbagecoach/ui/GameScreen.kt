@@ -224,9 +224,13 @@ private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, mod
                 }
             }
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
-            Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                // Two lines are set aside for the log, so that the table does not jump about.
-                Remarks(table, opening, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
+            // On a small screen this makes way for a note, which would otherwise cover the cards laid.
+            if (!isShort || table.note == null) {
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                    // Two lines are set aside for the log, so that the table does not jump about.
+                    val lines = if (isShort) Modifier else Modifier.heightIn(min = 40.dp)
+                    Remarks(table, opening, isShort) { Log(table.log, lines) }
+                }
             }
         }
     }

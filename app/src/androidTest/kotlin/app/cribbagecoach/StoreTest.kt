@@ -37,6 +37,13 @@ class StoreTest {
     }
 
     @Test
+    fun aGameIsKeptEvenIfTheClockWasSetBack() {
+        for (i in 101L..150L) store.keep(GameRecord(endedAt = i, PerSeat(121, 100), Level.EASY))
+        store.keep(GameRecord(endedAt = 1, PerSeat(121, 100), Level.EASY))
+        assertEquals((150L downTo 102L) + 1L, store.pastGames)
+    }
+
+    @Test
     fun whatCannotBeReadCountsAsMissing() {
         preferences.edit { putString("settings", "{") }
         File(folder.root, "practice.json").writeText("""{"mistakes":""")

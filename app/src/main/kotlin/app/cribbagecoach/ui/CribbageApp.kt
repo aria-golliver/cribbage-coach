@@ -2,6 +2,7 @@ package app.cribbagecoach.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -11,11 +12,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -224,8 +227,15 @@ private fun Screen(
 /** Shows how a past game went once it has been read. Until then, there is only the title. */
 @Composable
 private fun PastGame(id: String, model: AppViewModel, onClose: () -> Unit, content: @Composable (GameRecord) -> Unit) {
-    val game by produceState<GameRecord?>(null) { value = model.readPastGame(id.toLong()) }
-    game?.let { content(it) } ?: TopBar(HOW_IT_WENT, onClose)
+    var isRead by remember { mutableStateOf(false) }
+    val game by produceState<GameRecord?>(null) {
+        value = model.readPastGame(id.toLong())
+        isRead = true
+    }
+    game?.let { content(it) } ?: Column {
+        TopBar(HOW_IT_WENT, onClose)
+        if (isRead) UnreadableGame()
+    }
 }
 
 @Composable

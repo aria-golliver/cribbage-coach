@@ -52,6 +52,14 @@ fun ReviewScreen(game: GameRecord, onPractice: () -> Unit, onClose: () -> Unit) 
 
 const val HOW_IT_WENT = "How it went"
 
+/** In place of the review, when the game was damaged or there was no room to store it. */
+@Composable
+fun UnreadableGame() {
+    Box(Modifier.padding(16.dp)) {
+        CoachSays(Mood.SORRY) { PaperText("This game could not be read, so there is nothing to look back on.") }
+    }
+}
+
 /** One choice again: the table as it was, what was chosen, and what the coach made of it. */
 @Composable
 private fun LookBack(choice: Choice) {

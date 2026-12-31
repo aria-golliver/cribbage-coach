@@ -185,6 +185,7 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
     var selected by remember { mutableStateOf(emptySet<Card>()) }
     var found by remember { mutableStateOf(emptyList<Set<Card>>()) }
     var isWrong by remember { mutableStateOf(false) }
+    var isGivenAway by remember { mutableStateOf(false) }
     val isSolved = found.size == step.answers.size
 
     CardRow(
@@ -205,10 +206,16 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
         },
     )
     if (step.answers.size > 1) {
-        TableText("Found ${found.size} of ${step.answers.size}", style = MaterialTheme.typography.titleMedium)
+        if (!isGivenAway) {
+            TableText("Found ${found.size} of ${step.answers.size}", style = MaterialTheme.typography.titleMedium)
+        }
         for (cards in found) TableText(cards.sortedWith(Card.ByRank).joinToString(" "))
     }
     when {
+        isSolved && isGivenAway -> {
+            val title = if (step.answers.size == 1) "Here it is" else "Here they are"
+            Reply(title, step.success, isRight = true, Mood.HAPPY)
+        }
         isSolved -> Reply("That's it", step.success, isRight = true)
         isWrong && selected in found ->
             Reply("Already found", "You have that one. Look for a different set.", isRight = false, Mood.THINKING)
@@ -232,6 +239,7 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
             if (isWrong) {
                 SideButton("Show me", {
                     found = step.answers
+                    isGivenAway = true
                     selected = emptySet()
                     onSolved()
                 })
@@ -335,11 +343,8 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
         },
     )
     when {
-        isDone -> Reply(
-            if (selected in step.answers) "Good play" else "This is the one",
-            step.explanation,
-            isRight = true,
-        )
+        isDone && selected in step.answers -> Reply("Good play", step.explanation, isRight = true)
+        isDone -> Reply("This is the one", step.explanation, isRight = true, Mood.HAPPY)
         isWrong -> Reply("Try another", step.hint, isRight = false, Mood.THINKING)
     }
     if (!isDone) {

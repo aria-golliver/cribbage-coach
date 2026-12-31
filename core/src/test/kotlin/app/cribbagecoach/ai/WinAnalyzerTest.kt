@@ -10,7 +10,6 @@ import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.cardsOf
-import java.lang.management.ManagementFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -138,17 +137,9 @@ class WinAnalyzerTest {
             WinAnalyzer.tosses(toss)
             WinAnalyzer.plays(lead)
         }
-        val forToss = averageMillis { WinAnalyzer.tosses(toss) }
-        val forLead = averageMillis { WinAnalyzer.plays(lead) }
+        val forToss = averageMillis(times = 10) { WinAnalyzer.tosses(toss) }
+        val forLead = averageMillis(times = 10) { WinAnalyzer.plays(lead) }
         assertTrue(forToss < 500 && forLead < 200, "Took $forToss ms and $forLead ms")
-    }
-
-    /** Leaves out the time that this thread had to wait for other programs. */
-    private fun averageMillis(work: () -> Unit): Long {
-        val threads = ManagementFactory.getThreadMXBean()
-        val start = threads.currentThreadCpuTime
-        repeat(10) { work() }
-        return (threads.currentThreadCpuTime - start) / 10 / 1_000_000
     }
 
     private fun <T> wins(odds: Map<T, Odds>): Map<T, Double> = odds.mapValues { it.value.win }

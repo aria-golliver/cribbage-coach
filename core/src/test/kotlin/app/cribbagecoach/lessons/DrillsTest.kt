@@ -2,6 +2,7 @@ package app.cribbagecoach.lessons
 
 import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.ai.PlayAnalyzer
+import app.cribbagecoach.ai.averageMillis
 import app.cribbagecoach.coach.Coach
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.COUNT_LIMIT
@@ -19,8 +20,6 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.measureTime
 
 class DrillsTest {
 
@@ -158,9 +157,9 @@ class DrillsTest {
     @Test
     fun `a card to play is found without a wait`() {
         val drills = Drills(Random(7))
-        val each = measureTime { repeat(100) { drills.nextPlay() } } / 100
+        val each = averageMillis(times = 100) { drills.nextPlay() }
         // About 10 milliseconds when the machine is free. A phone takes several times as long.
-        assertTrue(each < 100.milliseconds, "$each")
+        assertTrue(each < 100, "Took $each ms")
     }
 
     @Test

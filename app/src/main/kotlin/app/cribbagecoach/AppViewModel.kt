@@ -45,7 +45,7 @@ class AppViewModel(private val store: Store) : ViewModel() {
     var finishedLessons by mutableStateOf(store.finishedLessons)
         private set
 
-    /** Whether there is an unfinished game to go back to. */
+    /** Whether there is a game to go back to: an unfinished one, or one that ended while the player was not looking. */
     var hasGame by mutableStateOf(store.game != null)
         private set
 
@@ -90,9 +90,14 @@ class AppViewModel(private val store: Store) : ViewModel() {
         today = LocalDate.now().toEpochDay()
     }
 
-    /** Goes back to the saved game, or starts a new one if there is nothing to go back to. */
+    /** Goes back to the saved game. */
     fun resumeGame() {
-        if (session == null) start(store.game ?: SavedGame(GameEngine().newGame()))
+        if (session == null) store.game?.let(::start)
+    }
+
+    /** The player has seen the table as it is now. The computer may still have something to do, even end the game. */
+    fun leaveTable() {
+        session?.let { hasGame = it.table.value.game.winner == null }
     }
 
     fun newGame() = replaceGame(SavedGame(GameEngine().newGame()))
@@ -116,7 +121,7 @@ class AppViewModel(private val store: Store) : ViewModel() {
         // Kept first, so that the app closing halfway can never lose the game altogether.
         if (isOver) keep(game, settings.level)
         store.game = game.takeUnless { isOver }
-        hasGame = !isOver
+        if (!isOver) hasGame = true
     }
 
     private fun keep(game: SavedGame, level: Level) {

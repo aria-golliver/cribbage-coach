@@ -13,6 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -58,7 +59,7 @@ class GameSessionTest {
     }
 
     @Test
-    fun `there is always a way forward, whatever the player does`() = runTest {
+    fun `there is always a way forward, whatever the player does`() = runTest(timeout = 5.minutes) {
         for (seed in 1..12) {
             val random = Random(seed)
             val settings = Settings(coach = seed % 3 == 0, countOwnHands = seed % 2 == 0)

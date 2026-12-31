@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +38,8 @@ import app.cribbagecoach.lessons.ReadStep
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.rules.cardsOf
+import app.cribbagecoach.session.SavedGame
 import java.io.File
 import org.junit.After
 import org.junit.Before
@@ -50,12 +54,13 @@ class AppFlowTest {
     val compose = createEmptyComposeRule()
 
     private lateinit var app: ActivityScenario<MainActivity>
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val preferences = context.getSharedPreferences("cribbage", Context.MODE_PRIVATE)
 
     /** Starts every test as if the app had just been installed, which erases whatever it had saved. */
     @Before
     fun install() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("cribbage", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+        preferences.edit(commit = true) { clear() }
         for (saved in listOf("games", "practice.json")) File(context.filesDir, saved).deleteRecursively()
         open()
     }
@@ -134,9 +139,63 @@ class AppFlowTest {
     fun aGameCanBePlayedThroughItsFirstHandAndPickedUpAgain() {
         button("New game").performClick()
         playUntil(hasText("Choose a card to play"))
-        app.recreate()
-        waitFor(hasText("Choose a card to play"))
+        val hand = yourHand()
+        for (interrupt in listOf(app::recreate, ::closeInTheBackground)) {
+            interrupt()
+            waitFor(hasText("Choose a card to play"))
+            for (c in hand) card(c).assertExists()
+        }
         playUntil(hasText("Deal the next hand"))
+    }
+
+    @Test
+    fun aFinishedGameStaysFinishedAfterAndroidHasClosedTheApp() {
+        for (page in listOf("the table", "how it went")) {
+            close()
+            Store(preferences, context.filesDir).game = SavedGame(aboutToEnd())
+            open()
+            button("Continue your game").performClick()
+            waitFor(hasText("How it went"))
+            if (page == "how it went") button("How it went").performClick()
+            closeInTheBackground()
+            waitFor(hasText(" won, ", substring = true))
+            compose.onNodeWithContentDescription("Back").performClick()
+            button("New game").assertExists()
+            button("Continue your game").assertDoesNotExist()
+        }
+    }
+
+    /** All that Android keeps when it closes an app in the background is which page was open and how far down it was. */
+    private fun closeInTheBackground() {
+        app.onActivity { it.viewModelStore.clear() }
+        app.recreate()
+    }
+
+    @Test
+    fun theFirstGameExplainsEveryStep() {
+        button("Learn to play").performClick()
+        openFromList("Play with every step explained")
+        for (c in cardsOf("KH 3C 6D 2S KS QS")) card(c).assertExists()
+        compose.onNodeWithText("Choose two cards to toss").assertExists()
+        playUntil(hasText("Deal the next hand"))
+    }
+
+    @Test
+    fun aGameThatIsGivenUpLeavesItsMistakesToPracticeOn() {
+        button("New game").performClick()
+        playUntil(hasText("Choose two for the crib"))
+        for (c in worstToss()) card(c).performClick()
+        pressMain()
+        waitFor(hasText("Carry on"))
+        button("Carry on").performClick()
+        waitFor(isYourMove)
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        button("New game").performClick()
+        button("Start new game").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        button("Learn and practice").performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Your own mistakes"))
     }
 
     @Test
@@ -255,7 +314,8 @@ class AppFlowTest {
 
     @Test
     fun settingsAndTheScoringChartOpenAndClose() {
-        button("Settings").performScrollTo().performClick()
+        // Two taps before the page is up still open it only once.
+        button("Settings").performScrollTo().performTouchInput { repeat(2) { click() } }
         button("Count my own hands").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         button("Scoring chart").performScrollTo().performClick()
@@ -266,7 +326,7 @@ class AppFlowTest {
 
     /** The main button either asks for cards or can be pressed. While the computer is busy it does neither. */
     private val isYourMove: SemanticsMatcher =
-        hasText("Choose t", substring = true) or hasText("Choose a card", substring = true) or
+        hasText("Choose two for", substring = true) or hasText("Choose a card", substring = true) or hasText("Got it") or
             MainButtons.map { hasText(it, substring = true) and hasClickAction() and isEnabled() }
                 .reduce(SemanticsMatcher::or)
 
@@ -276,6 +336,7 @@ class AppFlowTest {
             waitFor(isYourMove or end)
             when {
                 exists(end) -> return
+                exists(hasText("Got it")) -> button("Got it").performClick()
                 exists(hasText("Choose two for the crib")) -> layCards(2)
                 exists(hasText("Choose a card to play")) -> {
                     // Whatever the coach has to say, the count stays in view.

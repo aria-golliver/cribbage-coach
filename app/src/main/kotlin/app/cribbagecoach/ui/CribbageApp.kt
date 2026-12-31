@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -56,8 +57,14 @@ private object Route {
 @Composable
 fun CribbageApp(model: AppViewModel) {
     val stack = rememberSaveable(saver = StackSaver) { mutableStateListOf(Route.HOME) }
-    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    val route = stack.last()
+    // Two quick taps can both arrive before the next page is up. The second one no longer counts.
+    fun leave(change: () -> Unit) {
+        if (stack.last() == route) change()
+    }
+    val back = { leave { stack.removeAt(stack.lastIndex) } }
     BackHandler(enabled = stack.size > 1, onBack = back)
+    LaunchedEffect(model) { stack.leaveLostGames(model) }
     LifecycleStartEffect(model) {
         model.checkTheDate()
         onStopOrDispose {}
@@ -76,12 +83,13 @@ fun CribbageApp(model: AppViewModel) {
         ) {
             // Keeps each screen's scroll position while another is on top of it.
             val screens = rememberSaveableStateHolder()
-            val route = stack.last()
             screens.SaveableStateProvider(route) {
                 Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
-                    Screen(route, model, open = { stack.add(it) }, back = back, replace = {
-                        screens.removeState(route)
-                        stack[stack.lastIndex] = it
+                    Screen(route, model, open = { leave { stack.add(it) } }, back = back, replace = {
+                        leave {
+                            screens.removeState(route)
+                            stack[stack.lastIndex] = it
+                        }
                     })
                 }
             }
@@ -122,6 +130,7 @@ private fun Screen(
                 // Back after the app was closed in the background.
                 LaunchedEffect(Unit) { model.resumeGame() }
             } else {
+                DisposableEffect(session) { onDispose(model::leaveTable) }
                 GameScreen(
                     session = session,
                     onScoring = { open(Route.SCORING) },
@@ -165,19 +174,14 @@ private fun Screen(
             },
             onClose = back,
         )
-        Route.CLOSING_GAME -> {
-            val game = model.levelGame
-            if (game == null) {
-                LaunchedEffect(Unit) { model.startClosingGame() }
-            } else {
-                ClosingGameScreen(
-                    game,
-                    onReview = lookBack,
-                    onDone = back,
-                    onScoring = { open(Route.SCORING) },
-                    onClose = back,
-                )
-            }
+        Route.CLOSING_GAME -> model.levelGame?.let { game ->
+            ClosingGameScreen(
+                game,
+                onReview = lookBack,
+                onDone = back,
+                onScoring = { open(Route.SCORING) },
+                onClose = back,
+            )
         }
         Route.FIVE -> TodaysFiveScreen(model.five, model::startFive, model::answerInFive, onClose = back)
         Route.MISTAKES -> MistakesScreen(model.ownMistakes, model::answer, onClose = back)
@@ -256,6 +260,20 @@ private fun LastHandRoute(
         }
         OutcomeScreen(hand, game, onAgain = { model.startLastHand(hand) }, onNext = goOn, onClose = back)
     }
+}
+
+/**
+ * Once Android has closed the app in the background, a page can be left of a game that is not there any more: one that
+ * was over by then, or the closing game of the level, which is only stored at its end.
+ */
+private fun MutableList<String>.leaveLostGames(model: AppViewModel) {
+    if (model.session == null && !model.hasGame) {
+        // The final score was on the screen, so go on with the page that tells how the game went.
+        val lastGame = model.pastGames.firstOrNull()
+        if (last() == Route.GAME && lastGame != null) this[lastIndex] = Route.REVIEW + lastGame
+        remove(Route.GAME)
+    }
+    if (model.levelGame == null) remove(Route.CLOSING_GAME)
 }
 
 private val StackSaver = listSaver<SnapshotStateList<String>, String>(

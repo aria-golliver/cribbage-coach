@@ -20,17 +20,17 @@ import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.coach.isLate
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
+import app.cribbagecoach.session.workOut
 import app.cribbagecoach.ui.theme.Palette
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** A position to decide, and what the coach makes of the answer. It thinks while the player does. */
 @Stable
 class Decision(val view: PlayerView, private val scope: CoroutineScope) {
-    private val study = scope.async(Dispatchers.Default) { Coach.study(view) }
+    private val study = scope.workOut(Dispatchers.Default) { Coach.study(view) }
     val isDiscard = view.starter == null
 
     private var isDecided by mutableStateOf(false)

@@ -8,10 +8,10 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 
 /**
- * Works out an answer while the game goes on. If that fails, the app crashes. A failure in `async` would end the
- * session without a word, and the player would be left with a table that no longer answers.
+ * Works out an answer while everything else goes on. If that fails, the app crashes. A failure in `async` would end the
+ * scope without a word, and the player would be left with a screen that no longer answers.
  */
-internal fun <T> CoroutineScope.workOut(
+fun <T> CoroutineScope.workOut(
     context: CoroutineContext = EmptyCoroutineContext,
     answer: suspend () -> T,
 ): Deferred<T> {

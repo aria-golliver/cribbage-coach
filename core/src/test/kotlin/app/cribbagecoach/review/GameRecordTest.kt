@@ -38,6 +38,41 @@ class GameRecordTest {
     }
 
     @Test
+    fun `a hint counts where the player asked for it, not after a move was taken back`() {
+        val choices = listOf(
+            choice(1, Verdict.BEST, hinted = true),
+            choice(2, Verdict.COSTLY, takenBack = true),
+            choice(2, Verdict.BEST, hinted = true),
+            choice(3, Verdict.BEST, hinted = true, takenBack = true),
+            choice(3, Verdict.FINE, hinted = true),
+            choice(4, Verdict.BEST),
+        )
+        assertEquals(2, record(choices).hints)
+    }
+
+    @Test
+    fun `the summary goes with what there is to look at below it`() {
+        val best = choice(1, Verdict.BEST)
+        val fine = choice(2, Verdict.FINE)
+        val costly = choice(3, Verdict.COSTLY, cost = 0.1)
+        val hinted = choice(4, Verdict.BEST, hinted = true)
+        val takenBack = choice(5, Verdict.COSTLY, takenBack = true)
+        val good = listOf(best, best, best)
+        val said = mapOf(
+            good to "All 3 of your choices were as good as any.",
+            good + fine to "3 of your 4 choices were as good as any. The other one did not cost you much.",
+            good + fine + fine to "3 of your 5 choices were as good as any. None of the others cost you much.",
+            good + costly to "3 of your 4 choices were as good as any. This one cost you the most.",
+            good + costly + fine + costly to "3 of your 6 choices were as good as any. These 2 cost you the most.",
+            good + hinted to "All 4 of your choices were as good as any. You asked for a hint once.",
+            good + hinted + hinted + hinted + takenBack to
+                "All 6 of your choices were as good as any. You asked for a hint 3 times. You took one move back.",
+            emptyList<Choice>() to "This game began in an older version of the app, which did not keep your choices.",
+        )
+        assertEquals(said, said.mapValues { (choices) -> record(choices).summary() })
+    }
+
+    @Test
     fun `the three costliest choices are the ones to look at again`() {
         val costs = listOf(0.02, 0.07, 0.01, 0.09, 0.04)
         val record = record(costs.mapIndexed { number, cost -> choice(number, Verdict.COSTLY, cost) })

@@ -25,9 +25,15 @@ internal fun comment(verdict: Verdict, cost: Double = 0.0) =
     Feedback(verdict, "A title", "A reason.", better = emptySet(), cost = cost)
 
 /** What the player chose in [position] number [number]. */
-internal fun choice(number: Int, verdict: Verdict, cost: Double = 0.0, takenBack: Boolean = false): Choice {
+internal fun choice(
+    number: Int,
+    verdict: Verdict,
+    cost: Double = 0.0,
+    hinted: Boolean = false,
+    takenBack: Boolean = false,
+): Choice {
     val view = position(number)
-    return Choice(view, view.hand.take(2), comment(verdict, cost), hand = 1, takenBack = takenBack)
+    return Choice(view, view.hand.take(2), comment(verdict, cost), hand = 1, hinted, takenBack)
 }
 
 /** A whole game in which you choose at random, with what the coach makes of each choice. */

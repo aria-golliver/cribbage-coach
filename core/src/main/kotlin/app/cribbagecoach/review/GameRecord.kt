@@ -27,6 +27,10 @@ data class GameRecord(
 
     val takenBack: Int get() = choices.size - stood.size
 
+    /** How often the player asked for a hint. The choice after a move taken back is marked as hinted without that. */
+    val hints: Int
+        get() = choices.indices.count { choices[it].hinted && choices.getOrNull(it - 1)?.takenBack != true }
+
     /** How many of the choices that stood were as good as any. */
     val asGoodAsAny: Int get() = stood.count { it.feedback.verdict == Verdict.BEST }
 
@@ -40,4 +44,32 @@ data class GameRecord(
     val mistakes: List<Question>
         get() = choices.filter { it.feedback.verdict == Verdict.COSTLY }.map { Question(it.view, isFromGame = true) }
             .distinct()
+
+    /** What there is to say about the choices as a whole, right above the [costliest]. */
+    fun summary(): String {
+        val total = stood.size
+        val sentences = buildList {
+            when {
+                total == 0 -> add("This game began in an older version of the app, which did not keep your choices.")
+                asGoodAsAny == total -> add("All $total of your choices were as good as any.")
+                else -> add("$asGoodAsAny of your $total choices were as good as any.")
+            }
+            when {
+                asGoodAsAny == total -> Unit
+                costliest.size == 1 -> add("This one cost you the most.")
+                costliest.size > 1 -> add("These ${costliest.size} cost you the most.")
+                total - asGoodAsAny == 1 -> add("The other one did not cost you much.")
+                else -> add("None of the others cost you much.")
+            }
+            if (hints > 0) add("You asked for a hint ${times(hints)}.")
+            if (takenBack > 0) add(if (takenBack == 1) "You took one move back." else "You took $takenBack moves back.")
+        }
+        return sentences.joinToString(" ")
+    }
+}
+
+private fun times(n: Int): String = when (n) {
+    1 -> "once"
+    2 -> "twice"
+    else -> "$n times"
 }

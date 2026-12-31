@@ -73,25 +73,6 @@ private fun LookBack(choice: Choice) {
 private fun GameRecord.result(): String =
     (if (winner == Seat.YOU) "You won" else "The computer won") + ", ${scores.you} to ${scores.computer}"
 
-private fun GameRecord.summary(): String {
-    val total = stood.size
-    val sentences = buildList {
-        when {
-            total == 0 -> add("This game began in an older version of the app, which did not keep your choices.")
-            asGoodAsAny == total -> add("All $total of your choices were as good as any.")
-            else -> add("$asGoodAsAny of your $total choices were as good as any.")
-        }
-        when {
-            asGoodAsAny == total -> Unit
-            costliest.isEmpty() -> add("None of the others cost you much.")
-            costliest.size == 1 -> add("This one cost you the most.")
-            else -> add("These ${costliest.size} cost you the most.")
-        }
-        if (takenBack > 0) add(if (takenBack == 1) "You took one move back." else "You took $takenBack moves back.")
-    }
-    return sentences.joinToString(" ")
-}
-
 /** Every game that was kept, latest first. */
 @Composable
 fun PastGamesScreen(readAll: suspend () -> List<GameRecord>, onOpen: (GameRecord) -> Unit, onClose: () -> Unit) {

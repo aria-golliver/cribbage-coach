@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -67,6 +69,13 @@ fun TableText(
     color: Color = Palette.onTable,
     textAlign: TextAlign? = null,
 ) = Text(withRedSuits(text, Palette.suitRedOnTable), modifier, color = color, style = style, textAlign = textAlign)
+
+/** Gets smaller rather than longer when there is little room or the text is large. */
+@Composable
+fun OneLine(text: String, style: TextStyle, color: Color = Color.Unspecified) {
+    val smallest = with(LocalDensity.current) { 8.dp.toSp() }
+    Text(text, color = color, style = style, autoSize = TextAutoSize.StepBased(smallest, style.fontSize), maxLines = 1)
+}
 
 /** Text on paper that may name cards. */
 @Composable

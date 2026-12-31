@@ -218,9 +218,9 @@ private fun TappableCard(card: Card, width: Dp, mark: CardMark, onTap: ((Card) -
 
 /** Something on the table with its name underneath. */
 @Composable
-fun Labelled(label: String, content: @Composable () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+fun Labelled(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         content()
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.onTableSoft)
+        OneLine(label, MaterialTheme.typography.labelMedium, Palette.onTableSoft)
     }
 }

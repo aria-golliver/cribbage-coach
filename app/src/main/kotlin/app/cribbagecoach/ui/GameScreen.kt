@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,11 +44,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cribbagecoach.R
 import app.cribbagecoach.coach.GuideNote
@@ -165,10 +163,6 @@ private fun ScoreChip(name: String, dealing: String, seat: Seat, table: TableSta
     }
 }
 
-/** Gets smaller rather than longer when there is little room or the text is large. */
-@Composable
-private fun OneLine(text: String, style: TextStyle, color: Color = Color.Unspecified) =
-    Text(text, color = color, style = style, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize), maxLines = 1)
 
 /** Points floating up from the score they were added to. */
 @Composable
@@ -255,16 +249,20 @@ private fun Modifier.allOrNothing(): Modifier = layout { measurable, constraints
 private fun TheirSide(game: GameState, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.SpaceBetween, Alignment.Top) {
         val theirs = game.inHand(Seat.COMPUTER).size
-        Labelled(if (theirs == 0) "Computer is out of cards" else "Computer's hand") {
-            Row(
+        val label = if (theirs == 0) "Computer is out of cards" else "Computer's hand"
+        // Weighted, so it gets the width that the crib and the starter leave, and closes up if that is little.
+        Labelled(label, Modifier.weight(1f, fill = false)) {
+            BoxWithConstraints(
                 Modifier.clearAndSetSemantics { contentDescription = "The computer holds $theirs cards" },
-                horizontalArrangement = Arrangement.spacedBy((-10).dp),
             ) {
-                repeat(theirs) { CardBack(SMALL_CARD) }
-                if (theirs == 0) CardSlot(SMALL_CARD)
+                val gap = minOf((-10).dp, (maxWidth - SMALL_CARD * theirs) / maxOf(theirs - 1, 1))
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(theirs) { CardBack(SMALL_CARD) }
+                    if (theirs == 0) CardSlot(SMALL_CARD)
+                }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = 12.dp), Arrangement.spacedBy(12.dp)) {
             Labelled(if (game.dealer == Seat.YOU) "Your crib" else "Their crib") {
                 if (game.crib.isEmpty()) CardSlot(SMALL_CARD) else CardBack(SMALL_CARD)
             }

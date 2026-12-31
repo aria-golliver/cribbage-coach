@@ -91,6 +91,8 @@ class GuideTest {
     }
 
     private fun check(note: GuideNote, state: GameState) {
+        // It lies at the bottom of the table then, away from the starter.
+        assertEquals(note.id in listOf("starter", "heels"), note.isAboutStarter, note.id)
         val spoken = Spoken(note.text, state)
         val youDeal = state.dealer == Seat.YOU
         val lastRound = state.play?.finished?.lastOrNull().orEmpty()
@@ -101,7 +103,7 @@ class GuideTest {
         spoken.claim("The computer goes first") { youDeal }
         spoken.claim("dealer's hand, which is (yours|the computer's)") { (whose) -> (whose == "yours") == youDeal }
         spoken.claim("count is (\\d+)|cards fit on (\\d+)") { counts -> state.play?.count.toString() in counts }
-        spoken.claim("bring it to 15 now|bringing it to 15") { state.play?.count in 5..14 }
+        spoken.claim("bring(?:ing)? it to 15") { state.play?.count in 5..14 }
         spoken.claim("No single card makes 15") { state.play?.count !in 5..14 }
         spoken.claim("No single card makes 15 or 31") { state.play?.count !in 21..30 }
         spoken.claim("The count reached 31") { lastRound.sumOf { it.card.rank.value } == 31 }

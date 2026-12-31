@@ -372,7 +372,8 @@ private fun Counted(hand: ShownHand, table: TableState, hasCoach: Boolean) {
     } else {
         val result = "You said ${ownCount.guess}" +
             if (ownCount.isRight) ", and that's right." else ". It's ${ownCount.actual}."
-        if (hasCoach) {
+        // Once the game is over, the coach is needed beside the result.
+        if (hasCoach && table.game.winner == null) {
             CoachSays(if (ownCount.isRight) Mood.CHEERING else Mood.SORRY, beside = title) {
                 PaperText(result, style = MaterialTheme.typography.bodyLarge)
             }

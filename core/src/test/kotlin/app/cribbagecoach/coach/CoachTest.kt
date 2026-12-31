@@ -34,6 +34,7 @@ class CoachTest {
             val nets = DiscardAnalyzer.analyze(view.hand, view.isDealer).associate { it.toss.toSet() to it.net }
             val feedback = Coach.discardFeedback(view, view.hand.take(2))
             assertReadable(feedback.title, feedback.text)
+            assertSpeaksOfThePast(feedback)
             when (feedback.verdict) {
                 Verdict.BEST -> assertTrue(feedback.better.isEmpty())
                 else -> {
@@ -50,15 +51,22 @@ class CoachTest {
             val played = view.playable.last()
             val feedback = Coach.playFeedback(view, played)
             assertReadable(feedback.title, feedback.text)
+            assertSpeaksOfThePast(feedback)
             when (feedback.verdict) {
                 Verdict.BEST -> assertTrue(feedback.better.isEmpty())
                 else -> {
                     assertTrue(feedback.better.single().let { it in view.playable && it.rank != played.rank })
-                    val ending = Regex("(better on average|wins the game|games in 100)\\.$")
+                    val ending = Regex("(worse on average|wins the game|games in 100)\\.$")
                     assertTrue(ending.containsMatchIn(feedback.text), feedback.text)
                 }
             }
         }
+    }
+
+    /** The next choice is made with such a comment in sight, and the better card may still be in hand. */
+    private fun assertSpeaksOfThePast(feedback: Feedback) {
+        if (feedback.verdict != Verdict.FINE) return
+        assertTrue(feedback.title.endsWith(" was slightly better"), feedback.title)
     }
 
     private companion object {

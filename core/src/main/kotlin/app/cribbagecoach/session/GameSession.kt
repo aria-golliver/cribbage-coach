@@ -17,6 +17,7 @@ import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.ShowTurn
 import app.cribbagecoach.rules.viewFor
+import app.cribbagecoach.session.Narrator.WAIT
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
@@ -74,7 +75,7 @@ class GameSession(
     private var game: GameState = saved.game
 
     private val _table = MutableStateFlow(
-        TableState(game = game, guided = guided, scene = sceneOf(game), laid = laidIn(game)),
+        TableState(game = game, guided = guided, scene = sceneOf(game), laid = laidIn(game), action = WAIT),
     )
     val table: StateFlow<TableState> = _table.asStateFlow()
 
@@ -137,8 +138,8 @@ class GameSession(
     /** Puts everything back as it was before a costly move, so that the player can choose again. */
     fun takeBack() {
         if (!_table.value.canTakeBack) return
-        // Without the flash, or the points of an earlier move would show up once more.
-        _table.value = before.copy(selected = emptyList(), flash = null)
+        // Without the flash and the news, or an earlier move would seem to happen once more.
+        _table.value = before.copy(selected = emptyList(), flash = null, news = emptyList())
         offerChoices()
     }
 
@@ -238,6 +239,7 @@ class GameSession(
     /** Puts a move on the table, and returns the position it leads to. */
     private fun show(action: GameAction): GameState {
         val step = engine.apply(game, action)
+        val news = Narrator.describe(step.events)
         val played = step.events.filterIsInstance<GameEvent.CardPlayed>().map { PlayedCard(it.seat, it.card) }
         val inPlay = action is GameAction.PlayCard || action is GameAction.SayGo
         _table.update {
@@ -250,7 +252,8 @@ class GameSession(
                 canChoose = false,
                 asksForCount = false,
                 canAskForHint = false,
-                log = (it.log + Narrator.describe(step.events)).takeLast(LOG_LINES),
+                log = (it.log + news).takeLast(LOG_LINES),
+                news = news,
                 flash = flashFor(step.events, it.flash) ?: it.flash,
             )
         }
@@ -265,14 +268,18 @@ class GameSession(
 
     /** Lets the computer play until the player has something to do or to read. */
     private suspend fun carryOn() {
+        // A hand that has been counted and a final score are there to be looked at.
+        if (game.lastCounted != null || game.winner != null) delay(SECOND_TAP)
         while (true) {
             if (showNote()) return
             val move = computerMove() ?: break
             delay(pace.think)
             move(move)
         }
-        // A new game takes the place of this one, so all of this one has to be stored first.
-        if (game.phase == Phase.GAME_OVER) record.catchUp()
+        if (game.phase == Phase.GAME_OVER) {
+            record.catchUp()
+            _table.update { it.copy(isStored = true) }
+        }
         offerChoices()
     }
 
@@ -342,12 +349,11 @@ class GameSession(
 
     private companion object {
         const val LOG_LINES = 4
-        val WAIT = TableAction("One moment", enabled = false)
         val CARRY_ON = TableAction("Carry on")
 
         /**
-         * How long a costly move is on the table before the button says [CARRY_ON]. Without this pause, a double tap
-         * on the button that plays a card would skip the comment.
+         * How long the button takes to come back to life when there is something new to look at. Without this pause,
+         * a double tap would skip the comment on a costly move, a hand that has been counted or the final score.
          */
         val SECOND_TAP = 400.milliseconds
 

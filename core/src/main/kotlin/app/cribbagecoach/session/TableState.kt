@@ -65,6 +65,8 @@ data class TableState(
     val ownCount: OwnCount? = null,
     /** What has just happened, newest last. */
     val log: List<String> = emptyList(),
+    /** What the last move alone added to the [log], for a screen reader. */
+    val news: List<String> = emptyList(),
     val flash: ScoreFlash? = null,
     val canAskForHint: Boolean = false,
     val hint: Advice? = null,
@@ -73,6 +75,8 @@ data class TableState(
     val canTakeBack: Boolean = false,
     /** An explanation that holds the game up until it is dismissed. */
     val note: GuideNote? = null,
+    /** True once a finished game has been stored, so that another one can take its place. */
+    val isStored: Boolean = false,
 ) {
     val count: Int get() = laid.sumOf { it.card.rank.value }
 }

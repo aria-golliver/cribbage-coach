@@ -68,7 +68,10 @@ internal class RandomPlayer(private val sitting: Sitting, private val random: Ra
     private fun takeBack() {
         val comment = sitting.table.feedback
         sitting.session.takeBack()
-        assertEquals(before.copy(hint = null, canAskForHint = false, feedback = comment, flash = null), sitting.table)
+        val expected = before.copy(
+            hint = null, canAskForHint = false, feedback = comment, flash = null, news = emptyList(),
+        )
+        assertEquals(expected, sitting.table)
         memories[memories.lastIndex] = memories.last().copy(takenBack = true)
         hasBeenTold = true
     }

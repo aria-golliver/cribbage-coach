@@ -28,7 +28,7 @@ internal fun verdictOn(cost: Double, best: Double, fine: Double): Verdict = when
     else -> Verdict.COSTLY
 }
 
-/** A comment after a move. */
+/** A comment after a move. If the move stands, the next one is chosen with this in sight, so it speaks of the past. */
 @Serializable
 data class Feedback(
     val verdict: Verdict,

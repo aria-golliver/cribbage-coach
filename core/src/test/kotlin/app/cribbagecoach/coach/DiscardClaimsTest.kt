@@ -131,11 +131,11 @@ class DiscardClaimsTest {
         ) { (cards) ->
             option(cards).averageHand > chosen.averageHand && option(cards).net <= chosen.net
         }
-        spoken.claim("ossing ($CARDS) would do about as well") { (cards) ->
+        spoken.claim("ossing ($CARDS) would have done about as well") { (cards) ->
             late?.isNoBetter(cards) ?: (option(cards).net - chosen.net <= 0.4)
         }
         spoken.claim(
-            "ossing ($CARDS) is worth about (\\d+|half a) points? more on average, " +
+            "ossing ($CARDS) was worth about (\\d+|half a) points? more on average, " +
                 "but at this score that hardly matters",
         ) { (cards, points) ->
             abs(option(cards).net - chosen.net - (points.toDoubleOrNull() ?: 0.5)) <= 0.5 && late!!.isNoBetter(cards)

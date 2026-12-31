@@ -92,7 +92,7 @@ class CostlyMoveTest {
             val comment = assertNotNull(sitting.table.feedback)
 
             sitting.session.takeBack()
-            assertEquals(before.copy(feedback = comment, canAskForHint = false), sitting.table)
+            assertEquals(before.copy(feedback = comment, canAskForHint = false, news = emptyList()), sitting.table)
             sitting.session.askForHint()
             advanceTimeBy(1.hours)
             assertNull(sitting.table.hint)

@@ -38,8 +38,8 @@ internal fun gamesGained(name: String, rivalName: String, gain: Double): String 
 
 /** For after a choice that is as good as the best one at this score, though it may give up some [points]. */
 internal fun nextToBest(bestName: String, points: Double): String =
-    if (points <= TOO_CLOSE_TO_MATTER) "$bestName would do about as well."
-    else "$bestName is worth ${roughly(points)} more on average, but at this score that hardly matters."
+    if (points <= TOO_CLOSE_TO_MATTER) "$bestName would have done about as well."
+    else "$bestName was worth ${roughly(points)} more on average, but at this score that hardly matters."
 
 /** For when none of the usual reasons apply. */
 internal const val NO_SIMPLE_RULE = "There is no simple rule for this one."

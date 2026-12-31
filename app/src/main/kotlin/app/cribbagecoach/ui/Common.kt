@@ -3,6 +3,7 @@ package app.cribbagecoach.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -25,11 +28,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -55,8 +62,20 @@ fun withRedSuits(text: String, red: Color): AnnotatedString = buildAnnotatedStri
     append(text.substring(end))
 }
 
+fun inPoints(n: Int): String = if (n == 1) "1 point" else "$n points"
+
 /** Has a screen reader read this out as soon as it changes. */
 fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
+
+/**
+ * Has a screen reader say each new [text] once. It stands apart from what is on the screen, because a part of the
+ * screen that is [announced] is read out again whenever anything in it moves. Put it after everything else in a box:
+ * a screen reader knows nothing of what is covered.
+ */
+@Composable
+fun Announcement(text: String) {
+    Box(Modifier.size(1.dp).announced().semantics { contentDescription = text })
+}
 
 /** Text on the table that may name cards. */
 @Composable
@@ -67,6 +86,13 @@ fun TableText(
     color: Color = Palette.onTable,
     textAlign: TextAlign? = null,
 ) = Text(withRedSuits(text, Palette.suitRedOnTable), modifier, color = color, style = style, textAlign = textAlign)
+
+/** Gets smaller rather than longer when there is little room or the text is large. */
+@Composable
+fun OneLine(text: String, style: TextStyle, color: Color = Color.Unspecified) {
+    val smallest = with(LocalDensity.current) { 8.dp.toSp() }
+    Text(text, color = color, style = style, autoSize = TextAutoSize.StepBased(smallest, style.fontSize), maxLines = 1)
+}
 
 /** Text on paper that may name cards. */
 @Composable
@@ -100,9 +126,13 @@ fun Paper(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     }
 }
 
+/** The top of a page. Its [title] is also what a screen reader says when the page opens. */
 @Composable
 fun TopBar(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().semantics { paneTitle = title }.padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         BarIcon(R.drawable.ic_back, "Back", onClose)
         Text(
             title,
@@ -136,14 +166,13 @@ fun MainButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun SideButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SideButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedButton(
         onClick,
         modifier.heightIn(min = 52.dp),
-        enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        border = BorderStroke(1.dp, if (enabled) Palette.onTableSoft else Palette.raised),
+        border = BorderStroke(1.dp, Palette.onTableSoft),
         colors = ButtonDefaults.outlinedButtonColors(
             // Keeps a patterned table from showing through behind the label.
             containerColor = Palette.table.copy(alpha = 0.7f),
@@ -166,8 +195,10 @@ fun ScorePad(onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
         for (points in 0..MOST_IN_A_HAND) {
             Surface(
                 onClick = { onPick(points) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    .semantics { contentDescription = "$points points" },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                    contentDescription = inPoints(points)
+                    role = Role.Button
+                },
                 shape = RoundedCornerShape(10.dp),
                 color = Palette.raised,
                 contentColor = Palette.onTable,

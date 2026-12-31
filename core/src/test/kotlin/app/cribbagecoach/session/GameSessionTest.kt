@@ -4,6 +4,7 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.GameEngine
+import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.Seat
 import kotlin.random.Random
@@ -18,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 
@@ -91,7 +93,7 @@ class GameSessionTest {
             assertEquals(saved, copy)
             val restored = session(copy)
             val table = restored.table.value
-            assertTrue(table.canChoose || table.action.enabled, "Stuck after restoring $saved")
+            assertTrue(table.canChoose || table.action.enabled || table.isStored, "Stuck after restoring $saved")
             assertEquals(table.game.scores.you >= saved.game.scores.you, true)
         }
     }
@@ -255,6 +257,43 @@ class GameSessionTest {
         session.act()
         advanceUntilIdle()
         assertNull(session.table.value.ownCount, "By now the table shows another hand")
+    }
+
+    @Test
+    fun `a second tap on the button does not skip the hand that was just counted`() = runTest {
+        val sitting = Sitting(this, SavedGame(Hand.lead.copy(phase = Phase.SHOW)))
+        sitting.settle()
+        for (counted in 1..3) {
+            sitting.session.act()
+            advanceTimeBy(300)
+            sitting.session.act()
+            sitting.settle()
+            assertEquals(counted, sitting.table.game.counted)
+        }
+    }
+
+    @Test
+    fun `a second tap on the button does not skip the final score`() = runTest {
+        val count = Hand.lead.copy(phase = Phase.SHOW, scores = PerSeat(GAME_POINTS - 1, 0))
+        val sitting = Sitting(this, SavedGame(count))
+        sitting.settle()
+        sitting.session.act()
+        advanceTimeBy(300)
+        assertEquals(Seat.YOU, sitting.table.game.winner)
+        assertFalse(sitting.table.isStored, "A new game can already take its place")
+        sitting.settle()
+        assertTrue(sitting.table.isStored)
+    }
+
+    @Test
+    fun `the news is only what the last move led to`() = runTest {
+        val sitting = Sitting(this, SavedGame(Hand.twentyOne), Settings(coach = false))
+        sitting.choose("5D")
+        runCurrent()
+        assertEquals(listOf("You play ${Card.parse("5D")}."), sitting.table.news)
+        advanceTimeBy(1_000)
+        assertEquals(listOf("The computer says \"go\".", "You peg 1 for the go."), sitting.table.news)
+        assertEquals(3, sitting.table.log.size)
     }
 
     @Test

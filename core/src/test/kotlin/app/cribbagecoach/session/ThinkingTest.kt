@@ -98,9 +98,11 @@ class ThinkingTest {
         val slow = Sitting(this, NewGame, Settings(coach = false), study = coachWhoNeeds(1.hours))
         assertEquals(watch(quick), watch(slow))
 
-        assertFalse(slow.table.action.enabled, "A new game would replace this one before it is stored")
+        // Past the moment in which the final score is only there to be looked at.
+        advanceTimeBy(1.seconds)
+        assertFalse(slow.table.isStored, "A new game would replace this one before the coach has judged it")
         slow.settle()
-        assertTrue(slow.table.action.enabled)
+        assertTrue(slow.table.isStored)
         assertEquals(quick.saves, slow.saves)
     }
 

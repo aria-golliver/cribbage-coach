@@ -4,24 +4,23 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,20 +34,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cribbagecoach.R
 import app.cribbagecoach.coach.GuideNote
@@ -85,7 +85,7 @@ fun GameScreen(
     val isAnswering = table.asksForCount && isReady
     val counting = table.scene == Scene.SHOW || (table.scene == Scene.GAME_OVER && table.game.lastCounted != null)
     val hasCoach = session.settings.coach || table.guided
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().semantics { paneTitle = "Game" }) {
         Column(Modifier.fillMaxSize().padding(bottom = 8.dp)) {
             Header(table, onScoring, onSettings, onClose)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
@@ -94,12 +94,16 @@ fun GameScreen(
                     CountPanel(table, isAnswering, hasCoach, session::submitCount, Modifier.weight(1f))
                 } else {
                     val isTossing = table.scene == Scene.DISCARD && !table.game.hasTossed(Seat.YOU)
-                    PlayArea(table, opening.takeIf { isTossing }, hasCoach, Modifier.weight(1f))
-                    YourHand(table, session::tap)
+                    // Without a gap, because the play area leaves one for the shadow of its paper.
+                    Column(Modifier.weight(1f)) {
+                        PlayArea(table, opening.takeIf { isTossing }, hasCoach, Modifier.weight(1f))
+                        YourHand(table, session::tap)
+                    }
                 }
                 if (!isAnswering) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (isOver(table.game) && table.action.enabled) {
+                        // A hand that nobody has won is not stored. It ends when the usual button would come on.
+                        if (isOver(table.game) && (table.isStored || table.action.enabled)) {
                             whenOver()
                         } else {
                             if (table.canAskForHint) SideButton("Hint", session::askForHint)
@@ -115,14 +119,18 @@ fun GameScreen(
                 }
             }
         }
-        table.note?.let { Note(it, session::dismissNote) }
+        // Out of the way of the cards that it is about.
+        val place = if (counting) Alignment.BottomCenter else Alignment.TopCenter
+        table.note?.let { Note(it, place, session::dismissNote) }
+        Announcement(table.news.joinToString(" "))
     }
 }
 
 @Composable
 private fun Header(table: TableState, onScoring: () -> Unit, onSettings: (() -> Unit)?, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(4.dp),
+        // In front of the board, where the points come from.
+        Modifier.zIndex(1f).fillMaxWidth().padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -138,33 +146,26 @@ private fun Header(table: TableState, onScoring: () -> Unit, onSettings: (() -> 
 private fun ScoreChip(name: String, dealing: String, seat: Seat, table: TableState, modifier: Modifier) {
     val score = table.game.scores[seat]
     val isDealer = table.scene != Scene.CUT_FOR_DEAL && table.game.dealer == seat
-    Box(modifier) {
-        Column(
-            Modifier.fillMaxWidth().clearAndSetSemantics {
-                contentDescription = "$name, $score points" + if (isDealer) ", dealer" else ""
-            },
+    Column(
+        modifier.clearAndSetSemantics {
+            contentDescription = "$name, ${inPoints(score)}" + if (isDealer) ", dealer" else ""
+        },
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(10.dp).background(Palette.peg(seat), CircleShape))
-                OneLine("$score", MaterialTheme.typography.titleLarge)
-            }
-            OneLine(if (isDealer) dealing else name, MaterialTheme.typography.labelMedium, Palette.onTableSoft)
+            Box(Modifier.size(10.dp).background(Palette.peg(seat), CircleShape))
+            OneLine("$score", MaterialTheme.typography.titleLarge)
         }
-        table.flash?.takeIf { it.seat == seat }?.let {
-            key(it.id) { Flash(it, Modifier.align(Alignment.TopCenter)) }
+        Box {
+            OneLine(if (isDealer) dealing else name, MaterialTheme.typography.labelMedium, Palette.onTableSoft)
+            table.flash?.takeIf { it.seat == seat }?.let { key(it.id) { Flash(it, Modifier.matchParentSize()) } }
         }
     }
 }
 
-/** Gets smaller rather than longer when there is little room or the text is large. */
-@Composable
-private fun OneLine(text: String, style: TextStyle, color: Color = Color.Unspecified) =
-    Text(text, color = color, style = style, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize), maxLines = 1)
-
-/** Points floating up from the score they were added to. */
+/** Points floating up from the board to just below the score they were added to. */
 @Composable
 private fun Flash(flash: ScoreFlash, modifier: Modifier) {
     val progress = remember { Animatable(0f) }
@@ -173,10 +174,10 @@ private fun Flash(flash: ScoreFlash, modifier: Modifier) {
     Text(
         "+${flash.points}",
         modifier
-            .clearAndSetSemantics {}
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
             .graphicsLayer {
                 alpha = (2f - 2f * progress.value).coerceAtMost(1f)
-                translationY = -10.dp.toPx() * progress.value
+                translationY = 10.dp.toPx() * (1f - progress.value)
             }
             .background(Palette.peg(flash.seat), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp),
@@ -217,7 +218,7 @@ private fun Instruction(text: String, hasCoach: Boolean) {
 @Composable
 private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val isShort = maxHeight < 300.dp
+        val isShort = maxHeight < 308.dp
         Column(Modifier.fillMaxSize()) {
             // Weighted, so it only gets the height that the rest does not need.
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -229,7 +230,7 @@ private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, mod
                 }
             }
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
-            Box(Modifier.verticalScroll(rememberScrollState())) {
+            Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
                 // Two lines are set aside for the log, so that the table does not jump about.
                 Remarks(table, opening, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
             }
@@ -249,16 +250,20 @@ private fun Modifier.allOrNothing(): Modifier = layout { measurable, constraints
 private fun TheirSide(game: GameState, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.SpaceBetween, Alignment.Top) {
         val theirs = game.inHand(Seat.COMPUTER).size
-        Labelled(if (theirs == 0) "Computer is out of cards" else "Computer's hand") {
-            Row(
+        val label = if (theirs == 0) "Computer is out of cards" else "Computer's hand"
+        // Weighted, so it gets the width that the crib and the starter leave, and closes up if that is little.
+        Labelled(label, Modifier.weight(1f, fill = false)) {
+            BoxWithConstraints(
                 Modifier.clearAndSetSemantics { contentDescription = "The computer holds $theirs cards" },
-                horizontalArrangement = Arrangement.spacedBy((-10).dp),
             ) {
-                repeat(theirs) { CardBack(SMALL_CARD) }
-                if (theirs == 0) CardSlot(SMALL_CARD)
+                val gap = minOf((-10).dp, (maxWidth - SMALL_CARD * theirs) / maxOf(theirs - 1, 1))
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(theirs) { CardBack(SMALL_CARD) }
+                    if (theirs == 0) CardSlot(SMALL_CARD)
+                }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = 12.dp), Arrangement.spacedBy(12.dp)) {
             Labelled(if (game.dealer == Seat.YOU) "Your crib" else "Their crib") {
                 if (game.crib.isEmpty()) CardSlot(SMALL_CARD) else CardBack(SMALL_CARD)
             }
@@ -322,8 +327,10 @@ private fun CountPanel(
 ) {
     val last = table.game.lastCounted
     val next = table.game.nextCount?.let(table.game::shownHand)
+    // Each hand starts at the top of the page, however far the one before was scrolled.
+    val scroll = key(isAnswering, table.game.counted) { rememberScrollState() }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
@@ -344,7 +351,7 @@ private fun CountPanel(
 @Composable
 private fun UpNext(hand: ShownHand, table: TableState, isFaceUp: Boolean) {
     val starter = table.game.starter ?: return
-    Text(hand.title(), style = MaterialTheme.typography.titleLarge)
+    Title(hand)
     if (isFaceUp) {
         CardRow(hand.cards.sortedWith(Card.ByRank), starter = starter)
     } else {
@@ -356,25 +363,30 @@ private fun UpNext(hand: ShownHand, table: TableState, isFaceUp: Boolean) {
     }
 }
 
-private fun ShownHand.title(): String = describe().replaceFirstChar(Char::uppercase)
+@Composable
+private fun Title(hand: ShownHand) = Text(
+    hand.describe().replaceFirstChar(Char::uppercase),
+    Modifier.semantics { heading() },
+    style = MaterialTheme.typography.titleLarge,
+)
 
 @Composable
 private fun Counted(hand: ShownHand, table: TableState, hasCoach: Boolean) {
     val starter = table.game.starter ?: return
     if (table.game.winner != null) Result(table.game)
-    val title = @Composable { Text(hand.title(), style = MaterialTheme.typography.titleLarge) }
     val ownCount = table.ownCount?.takeIf { it.turn == hand.turn }
     if (ownCount == null) {
-        title()
+        Title(hand)
     } else {
         val result = "You said ${ownCount.guess}" +
             if (ownCount.isRight) ", and that's right." else ". It's ${ownCount.actual}."
-        if (hasCoach) {
-            CoachSays(if (ownCount.isRight) Mood.CHEERING else Mood.SORRY, beside = title) {
+        // Once the game is over, the coach is needed beside the result.
+        if (hasCoach && table.game.winner == null) {
+            CoachSays(if (ownCount.isRight) Mood.CHEERING else Mood.SORRY, beside = { Title(hand) }) {
                 PaperText(result, style = MaterialTheme.typography.bodyLarge)
             }
         } else {
-            title()
+            Title(hand)
             TableText(result)
         }
     }
@@ -392,25 +404,26 @@ private fun Result(game: GameState, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Standing(if (won) Pose.CHEERING else Pose.COMFORTING, 96.dp)
         Column(Modifier.weight(1f)) {
-            Text(if (won) "You win" else "The computer wins", style = MaterialTheme.typography.displaySmall)
+            Text(
+                if (won) "You win" else "The computer wins",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.displaySmall,
+            )
             TableText("${game.scores.you} to ${game.scores.computer}.$margin")
         }
     }
 }
 
-/** What has just happened. Older lines fade so the newest reads first. */
+/** What has just happened. The line before is a little softer, so that the newest reads first. */
 @Composable
 private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().announced(),
-        verticalArrangement = Arrangement.Bottom,
-    ) {
+    Column(modifier.fillMaxWidth(), Arrangement.Bottom) {
         lines.takeLast(2).forEachIndexed { i, line ->
             val isNewest = i == lines.takeLast(2).lastIndex
             TableText(
                 line,
-                Modifier.alpha(if (isNewest) 1f else 0.7f),
                 style = MaterialTheme.typography.bodyMedium,
+                color = if (isNewest) Palette.onTable else Palette.onTableSoft,
             )
         }
     }
@@ -432,7 +445,7 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
                 markOf = { card ->
                     when {
                         card in table.selected -> CardMark.SELECTED
-                        card in table.hint?.cards.orEmpty() -> CardMark.HIGHLIGHTED
+                        card in table.hint?.cards.orEmpty() -> CardMark.ANSWER
                         table.scene == Scene.PLAY && card !in playable -> CardMark.FADED
                         else -> CardMark.NONE
                     }
@@ -443,26 +456,30 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
     }
 }
 
-/** An explanation the game waits for. */
+/** An explanation the game waits for. It scrolls rather than taking up more than its half of the screen. */
 @Composable
-private fun Note(note: GuideNote, onDismiss: () -> Unit) {
+private fun Note(note: GuideNote, place: Alignment, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
+            .semantics { paneTitle = note.title }
             // Dims past the edges too, because this box stops short of the system bars.
             .drawBehind { drawRect(Palette.shade, Offset(-size.width, -size.height), size * 3f) }
-            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = false) {}
+            // Keeps the table behind it from being touched.
+            .pointerInput(Unit) {}
             .padding(16.dp),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = place,
     ) {
-        CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, Palette.action, MaterialTheme.shapes.medium)) {
-            PaperText(note.title, style = MaterialTheme.typography.titleLarge)
-            PaperText(
-                note.text,
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            MainButton("Got it", onDismiss, Modifier.align(Alignment.End))
+        Box(Modifier.fillMaxHeight(0.5f), contentAlignment = place) {
+            CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, Palette.action, MaterialTheme.shapes.medium)) {
+                PaperText(note.title, style = MaterialTheme.typography.titleLarge)
+                PaperText(
+                    note.text,
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                MainButton("Got it", onDismiss, Modifier.align(Alignment.End))
+            }
         }
     }
 }

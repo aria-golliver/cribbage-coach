@@ -34,9 +34,11 @@ internal class PlayCoach(private val view: PlayerView) : Study {
         val better = setOf(best.card)
         val cost = endgame?.cost(yours)?.coerceAtLeast(LEAST_COST) ?: WinTable.worth(best.net - yours.net, view)
         return when (val verdict = verdict(yours)) {
-            Verdict.BEST ->
-                Feedback(verdict, if (hasChoice) praise(yours) else "Your only play", explain(yours), emptySet())
-            Verdict.FINE -> Feedback(verdict, "Slightly better: ${best.card}", correction(yours, cost), better, cost)
+            Verdict.BEST -> {
+                val title = if (hasChoice) praise(yours) else "That was your only play"
+                Feedback(verdict, title, explain(yours), emptySet())
+            }
+            Verdict.FINE -> Feedback(verdict, "${best.card} was slightly better", correction(yours, cost), better, cost)
             Verdict.COSTLY -> Feedback(verdict, "A better play: ${best.card}", correction(yours, cost), better, cost)
         }
     }
@@ -70,10 +72,10 @@ internal class PlayCoach(private val view: PlayerView) : Study {
 
     private fun noChoice(): String? = when {
         hasChoice -> null
-        view.hand.size == 1 -> "This is your last card, so there is nothing to choose."
+        view.hand.size == 1 -> "With one card left there is nothing to choose."
         view.playable.size > 1 ->
-            "You can only play ${view.playable.first().rank.one} here, and it does not matter which."
-        else -> "This is the only card you can play without passing 31."
+            "Only your ${view.playable.first().rank.many} fit under 31, and one is as good as another."
+        else -> "None of your other cards fit under 31."
     }
 
     private fun soloReasons(outlook: CardOutlook): List<String> = listOfNotNull(
@@ -130,7 +132,7 @@ internal class PlayCoach(private val view: PlayerView) : Study {
     /** For when the averages allow a card and none of the usual reasons apply. */
     private fun overall(outlook: CardOutlook): String = when {
         outlooks.all { verdict(it) == Verdict.BEST } ->
-            "There is little to choose between your cards here."
+            "There is little to choose between ${outlook.card} and your other cards."
         outlook.card.rank == best.card.rank -> "Over the rest of the play, ${outlook.card} comes out ahead on average."
         else -> evenWithBest(outlook)
     }
@@ -141,7 +143,7 @@ internal class PlayCoach(private val view: PlayerView) : Study {
     private fun correction(yours: CardOutlook, cost: Double): String {
         if (best.winsGame) return "${facts.scoring(best)} That wins the game."
         val reasons = endgame?.correct(yours) ?: PlayComparison(facts, best, yours).reasons().take(2)
-        val size = "${best.card} comes out ${roughly(best.net - yours.net)} better on average."
+        val size = "${yours.card} comes out ${roughly(best.net - yours.net)} worse on average."
         return when {
             endgame != null ->
                 brief(reasons.ifEmpty { listOf(NO_SIMPLE_RULE) }, closing = gamesLost("${yours.card}", cost))

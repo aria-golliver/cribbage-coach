@@ -342,7 +342,6 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
             when {
                 isDone && card in step.answers -> CardMark.ANSWER
                 card == selected -> CardMark.SELECTED
-                count + card.rank.value > 31 -> CardMark.FADED
                 else -> CardMark.NONE
             }
         },

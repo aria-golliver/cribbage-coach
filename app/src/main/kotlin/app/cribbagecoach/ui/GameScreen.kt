@@ -28,10 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -80,9 +77,6 @@ fun GameScreen(
     whenOver: @Composable RowScope.() -> Unit,
 ) {
     val table by session.table.collectAsStateWithLifecycle()
-    // The count before stays up until the player is ready to work out their own.
-    var isReady by rememberSaveable(table.game.counted) { mutableStateOf(table.game.counted == 0) }
-    val isAnswering = table.asksForCount && isReady
     val counting = table.scene == Scene.SHOW || (table.scene == Scene.GAME_OVER && table.game.lastCounted != null)
     val hasCoach = session.settings.coach || table.guided
     Box(Modifier.fillMaxSize().semantics { paneTitle = "Game" }) {
@@ -91,7 +85,7 @@ fun GameScreen(
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
                 Board(table.game.scores, table.game.backPegs)
                 if (counting) {
-                    CountPanel(table, isAnswering, hasCoach, session::submitCount, Modifier.weight(1f))
+                    CountPanel(table, hasCoach, session::submitCount, Modifier.weight(1f))
                 } else {
                     val isTossing = table.scene == Scene.DISCARD && !table.game.hasTossed(Seat.YOU)
                     // Without a gap, because the play area leaves one for the shadow of its paper.
@@ -100,7 +94,7 @@ fun GameScreen(
                         YourHand(table, session::tap)
                     }
                 }
-                if (!isAnswering) {
+                if (!table.asksForCount) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // A hand that nobody has won is not stored. It ends when the usual button would come on.
                         if (isOver(table.game) && (table.isStored || table.action.enabled)) {
@@ -110,7 +104,7 @@ fun GameScreen(
                             if (table.canTakeBack) SideButton("Take it back", session::takeBack)
                             MainButton(
                                 table.action.label,
-                                onClick = { if (table.asksForCount) isReady = true else session.act() },
+                                session::act,
                                 Modifier.weight(1f),
                                 enabled = table.action.enabled,
                             )
@@ -318,23 +312,17 @@ private fun LaidCard(played: PlayedCard, width: Dp, modifier: Modifier) {
 
 /** The show: each hand as it is counted, or the number pad when the player is counting their own. */
 @Composable
-private fun CountPanel(
-    table: TableState,
-    isAnswering: Boolean,
-    hasCoach: Boolean,
-    onCount: (Int) -> Unit,
-    modifier: Modifier,
-) {
+private fun CountPanel(table: TableState, hasCoach: Boolean, onCount: (Int) -> Unit, modifier: Modifier) {
     val last = table.game.lastCounted
     val next = table.game.nextCount?.let(table.game::shownHand)
     // Each hand starts at the top of the page, however far the one before was scrolled.
-    val scroll = key(isAnswering, table.game.counted) { rememberScrollState() }
+    val scroll = key(table.asksForCount, table.game.counted) { rememberScrollState() }
     Column(
         modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
-            next != null && isAnswering -> {
+            next != null && table.asksForCount -> {
                 UpNext(next, table, isFaceUp = true)
                 Instruction("How many points is it worth, with the starter?", hasCoach)
                 ScorePad(onCount)

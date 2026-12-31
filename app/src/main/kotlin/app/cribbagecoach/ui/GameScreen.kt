@@ -121,8 +121,10 @@ fun GameScreen(
             }
         }
         // Out of the way of the cards that it is about.
-        val place = if (counting) Alignment.BottomCenter else Alignment.TopCenter
-        table.note?.let { Note(it, place, session::dismissNote) }
+        table.note?.let {
+            val place = if (counting || it.isAboutStarter) Alignment.BottomCenter else Alignment.TopCenter
+            Note(it, place, session::dismissNote)
+        }
     }
 }
 

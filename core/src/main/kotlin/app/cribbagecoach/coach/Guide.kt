@@ -13,7 +13,7 @@ import app.cribbagecoach.rules.ShowTurn
 import app.cribbagecoach.rules.cardsOf
 
 /** An explanation of the stage a hand has reached. Each [id] is shown once per game. */
-data class GuideNote(val id: String, val title: String, val text: String)
+data class GuideNote(val id: String, val title: String, val text: String, val isAboutStarter: Boolean = false)
 
 /** Walks a new player through their first game, a stage at a time. */
 object Guide {
@@ -33,6 +33,7 @@ object Guide {
             "The starter",
             "The crib now has four cards. Next, one card is cut from the deck and turned face up. " +
                 "It is called the starter, and it counts as a fifth card in every hand and in the crib.",
+            isAboutStarter = true,
         )
         Phase.PLAY -> state.play?.let { playNote(state, it) }
         Phase.SHOW -> showNote(state)
@@ -99,6 +100,7 @@ object Guide {
             "When it is a jack, the dealer scores 2 points right away, called his heels. " +
             if (state.dealer == Seat.YOU) "You are the dealer, so they are yours."
             else "Now you start the play: lay any card.",
+        isAboutStarter = true,
     )
 
     private fun answerLeadNote(play: PlayState): GuideNote {

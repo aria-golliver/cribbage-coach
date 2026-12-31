@@ -10,12 +10,16 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 
-/** Less than half a card, so that two cards can be chosen as quickly as anyone likes. */
+/** As far as a finger strays between two taps. The middles of two cards are much further apart. */
 private val SAME_PLACE = 24.dp
 
-/** What was just tapped can say here that a second tap on it means something. */
+/** What the guard against double taps has to be told. */
 class DoubleTaps {
+    /** Whether a second tap on what was just tapped means something. */
     var areMeant = false
+
+    /** When a dialog last closed. It is a window of its own, so the guard never hears of the taps in it. */
+    var dialogClosed = 0L
 }
 
 val LocalDoubleTaps = staticCompositionLocalOf { DoubleTaps() }
@@ -29,11 +33,11 @@ fun Modifier.ignoringDoubleTaps(taps: DoubleTaps): Modifier = pointerInput(taps)
     awaitEachGesture {
         // The initial pass comes before anything on the page hears of the tap.
         val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+        val isSoonAfter = { time: Long -> down.uptimeMillis - time in 0..viewConfiguration.doubleTapTimeoutMillis }
         val isSecond = last?.let {
-            down.uptimeMillis - it.uptimeMillis < viewConfiguration.doubleTapTimeoutMillis &&
-                (down.position - it.position).getDistance() < SAME_PLACE.toPx()
+            isSoonAfter(it.uptimeMillis) && (down.position - it.position).getDistance() < SAME_PLACE.toPx()
         }
-        if (isSecond == true && !taps.areMeant) {
+        if (isSoonAfter(taps.dialogClosed) || isSecond == true && !taps.areMeant) {
             down.consume()
         } else {
             taps.areMeant = false

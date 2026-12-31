@@ -1,8 +1,13 @@
 package app.cribbagecoach
 
 import android.content.Context
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -26,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -475,6 +481,37 @@ class AppFlowTest {
         // The second tap comes when the list is already up, with a lesson in the same place.
         button("Learn to play").performTouchInput { doubleClick() }
         compose.onNodeWithText("Learn and practice").assertExists()
+    }
+
+    @Test
+    fun aDoubleTapOnAQuestionStopsAtThePageBehindIt() {
+        button("New game").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        button("New game").performClick()
+        val answer = button("Keep playing").fetchSemanticsNode()
+        val place = answer.positionOnScreen + answer.size.toSize().center
+        tapScreen(place)
+        // Once the question is gone, a tap can reach the page, which has a button in the same place.
+        compose.waitUntil(TIMEOUT) { isOnTop() }
+        tapScreen(place)
+        compose.onNodeWithText("Start a new game?").assertDoesNotExist()
+        button("Continue your game").assertExists()
+    }
+
+    private fun isOnTop(): Boolean {
+        var isOnTop = false
+        app.onActivity { isOnTop = it.hasWindowFocus() }
+        return isOnTop
+    }
+
+    /** Taps whatever is there, because the second of two taps can land in another window. */
+    private fun tapScreen(place: Offset) {
+        val start = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, place.x, place.y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+        }
     }
 
     @Test

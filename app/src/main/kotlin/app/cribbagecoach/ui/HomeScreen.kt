@@ -1,5 +1,6 @@
 package app.cribbagecoach.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,6 +112,8 @@ fun HomeScreen(
 /** Checks before a new game takes the place of one in progress. */
 @Composable
 fun ReplaceGameDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val doubleTaps = LocalDoubleTaps.current
+    DisposableEffect(doubleTaps) { onDispose { doubleTaps.dialogClosed = SystemClock.uptimeMillis() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Start a new game?") },

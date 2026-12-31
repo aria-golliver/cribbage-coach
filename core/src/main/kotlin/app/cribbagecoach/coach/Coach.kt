@@ -46,7 +46,13 @@ interface Study {
 
     /** [cards] are the two that were tossed, or the one that was played. */
     fun feedback(cards: List<Card>): Feedback
+
+    /** What every toss comes to on average, best first. Empty if that is not what the coach goes by. */
+    val averages: List<TossAverage> get() = emptyList()
 }
+
+/** What the hand and the crib average with [toss], as a [sum] in words. */
+data class TossAverage(val toss: List<Card>, val sum: String)
 
 /** Turns the analysis of a decision into a short explanation for someone learning the game. */
 object Coach {

@@ -8,23 +8,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cribbagecoach.ai.DiscardAnalyzer
 import app.cribbagecoach.coach.Coach
 import app.cribbagecoach.coach.Feedback
+import app.cribbagecoach.coach.TossAverage
 import app.cribbagecoach.coach.Verdict
-import app.cribbagecoach.coach.isLate
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.session.workOut
 import app.cribbagecoach.ui.theme.Palette
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,6 +48,14 @@ class Decision(
     /** Null until the player has decided. */
     var feedback: Feedback? by mutableStateOf(feedback)
         private set
+
+    /** What the coach goes by, if it goes by averages. */
+    var averages by mutableStateOf(emptyList<TossAverage>())
+        private set
+
+    init {
+        scope.launch { averages = study.await().averages }
+    }
 
     val canDecide: Boolean get() = !isDecided && selected.size == if (isDiscard) 2 else 1
 
@@ -152,36 +157,28 @@ fun DecisionView(decision: Decision, isFromGame: Boolean = false) {
             }
         }
         Position(view, markOf = decision::markOf, onTap = if (feedback == null) decision::tap else null)
-        // Late in a game the score has a say, and averages alone would tell a different story.
-        if (feedback != null && decision.isDiscard && !view.isLate) {
-            Comparison(view, decision.selected.toSet())
+        if (feedback != null && decision.averages.isNotEmpty()) {
+            Comparison(decision.averages, decision.selected.toSet())
         }
     }
 }
 
 /** The best few discards, and the one that was chosen, with what they average. */
 @Composable
-private fun Comparison(view: PlayerView, chosen: Set<Card>) {
-    val options = remember(view) { DiscardAnalyzer.analyze(view.hand, view.isDealer) }
-    val yours = options.first { it.toss.toSet() == chosen }
-    val shown = (options.take(3) + yours).distinct()
+private fun Comparison(averages: List<TossAverage>, chosen: Set<Card>) {
+    val yours = averages.first { it.toss.toSet() == chosen }
+    val shown = (averages.take(3) + yours).distinct()
     Paper {
         PaperText("On average", style = MaterialTheme.typography.titleMedium)
-        for (option in shown) {
-            val crib = (if (view.isDealer) "plus " else "minus ") + points(option.averageCrib)
-            val name = "Toss ${option.toss.joinToString(" ")}" + if (option == yours) " (yours)" else ""
+        for (average in shown) {
+            val name = "Toss ${average.toss.joinToString(" ")}" + if (average == yours) " (yours)" else ""
             Column(Modifier.fillMaxWidth()) {
                 PaperText(name, fontWeight = FontWeight.Bold)
-                PaperText(
-                    "Hand ${points(option.averageHand)}, $crib for the crib, comes to ${points(option.net)}",
-                    color = Palette.inkSoft,
-                )
+                PaperText(average.sum, color = Palette.inkSoft)
             }
         }
     }
 }
-
-private fun points(average: Double): String = String.format(Locale.getDefault(), "%.1f", average)
 
 /** What the coach makes of a choice. */
 @Composable

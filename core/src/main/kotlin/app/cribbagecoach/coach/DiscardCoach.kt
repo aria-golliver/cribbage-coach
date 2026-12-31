@@ -5,6 +5,9 @@ import app.cribbagecoach.ai.DiscardOption
 import app.cribbagecoach.ai.WinTable
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /** The most average points given up that still count as [Verdict.FINE]. */
 private const val SMALL_COST = 1.5
@@ -37,6 +40,18 @@ internal class DiscardCoach(private val view: PlayerView) : Study {
         }
     }
 
+    override val averages: List<TossAverage>
+        get() = if (endgame == null) options.map { TossAverage(it.toss, sum(it)) } else emptyList()
+
+    private fun sum(option: DiscardOption): String {
+        val hand = tenths(option.averageHand)
+        val total = tenths(option.net)
+        // Rounded on its own, the crib would leave one sum in four off by a tenth.
+        val crib = abs(total - hand)
+        return "Hand ${hand.asPoints()}, ${if (view.isDealer) "plus" else "minus"} ${crib.asPoints()} for the crib, " +
+            "comes to ${total.asPoints()}"
+    }
+
     private fun usualHint(): List<String> =
         listOf(facts.held("You keep", best), facts.cribReason(best), facts.outlook(best))
 
@@ -57,3 +72,8 @@ internal class DiscardCoach(private val view: PlayerView) : Study {
         return brief(reasons, closing = size)
     }
 }
+
+private fun tenths(points: Double): Long = (points * 10).roundToLong()
+
+/** Tenths of a point, written the way decimals are where the player lives. */
+private fun Long.asPoints(): String = String.format(Locale.getDefault(), "%.1f", this / 10.0)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -115,7 +116,9 @@ fun GameScreen(
                 }
             }
         }
-        table.note?.let { Note(it, session::dismissNote) }
+        // Out of the way of the cards that it is about.
+        val place = if (counting) Alignment.BottomCenter else Alignment.TopCenter
+        table.note?.let { Note(it, place, session::dismissNote) }
     }
 }
 
@@ -443,9 +446,9 @@ private fun YourHand(table: TableState, onTap: (Card) -> Unit) {
     }
 }
 
-/** An explanation the game waits for. */
+/** An explanation the game waits for. It scrolls rather than taking up more than its half of the screen. */
 @Composable
-private fun Note(note: GuideNote, onDismiss: () -> Unit) {
+private fun Note(note: GuideNote, place: Alignment, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
@@ -453,16 +456,18 @@ private fun Note(note: GuideNote, onDismiss: () -> Unit) {
             .drawBehind { drawRect(Palette.shade, Offset(-size.width, -size.height), size * 3f) }
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = false) {}
             .padding(16.dp),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = place,
     ) {
-        CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, Palette.action, MaterialTheme.shapes.medium)) {
-            PaperText(note.title, style = MaterialTheme.typography.titleLarge)
-            PaperText(
-                note.text,
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            MainButton("Got it", onDismiss, Modifier.align(Alignment.End))
+        Box(Modifier.fillMaxHeight(0.5f), contentAlignment = place) {
+            CoachSays(Mood.HAPPY, paper = Modifier.border(2.dp, Palette.action, MaterialTheme.shapes.medium)) {
+                PaperText(note.title, style = MaterialTheme.typography.titleLarge)
+                PaperText(
+                    note.text,
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                MainButton("Got it", onDismiss, Modifier.align(Alignment.End))
+            }
         }
     }
 }

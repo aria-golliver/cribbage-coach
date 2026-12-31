@@ -88,7 +88,10 @@ class AppFlowTest {
         button("Next").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         openFromList(lesson.title)
-        compose.onNodeWithText(lesson.steps[1].title).assertExists()
+        val question = lesson.steps[1] as QuizStep
+        button(question.options[question.answer]).performClick()
+        app.recreate()
+        compose.onNodeWithText(question.explanation).assertExists()
 
         close()
         open()

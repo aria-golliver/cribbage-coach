@@ -22,6 +22,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -190,18 +192,20 @@ private fun Reply(
 
 @Composable
 private fun Find(step: FindStep, onSolved: () -> Unit) {
-    var selected by remember { mutableStateOf(emptySet<Card>()) }
-    var found by remember { mutableStateOf(emptyList<Set<Card>>()) }
-    var isWrong by remember { mutableStateOf(false) }
-    var isGivenAway by remember { mutableStateOf(false) }
+    var selected by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
+    /** Which of the answers were found, in that order. */
+    var found by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var isWrong by rememberSaveable { mutableStateOf(false) }
+    var isGivenAway by rememberSaveable { mutableStateOf(false) }
     val isSolved = found.size == step.answers.size
+    val answer = step.answers.indexOf(selected.toSet())
 
     CardRow(
         step.cards,
         starter = step.starter,
         markOf = { card ->
             when {
-                isSolved && step.answers.size == 1 && card in found.first() -> CardMark.ANSWER
+                isSolved && step.answers.size == 1 && card in step.answers.first() -> CardMark.ANSWER
                 card in selected -> CardMark.SELECTED
                 else -> CardMark.NONE
             }
@@ -217,7 +221,7 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
         if (!isGivenAway) {
             TableText("Found ${found.size} of ${step.answers.size}", style = MaterialTheme.typography.titleMedium)
         }
-        for (cards in found) TableText(cards.sortedWith(Card.ByRank).joinToString(" "))
+        for (i in found) TableText(step.answers[i].sortedWith(Card.ByRank).joinToString(" "))
     }
     when {
         !isSolved -> {
@@ -225,9 +229,9 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
                 MainButton(
                     "Check",
                     onClick = {
-                        if (selected in step.answers && selected !in found) {
-                            found = found + listOf(selected)
-                            selected = emptySet()
+                        if (answer >= 0 && answer !in found) {
+                            found = found + answer
+                            selected = emptyList()
                             if (found.size == step.answers.size) onSolved()
                         } else {
                             isWrong = true
@@ -237,15 +241,15 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
                 )
                 if (isWrong) {
                     SideButton("Show me", {
-                        found = step.answers
+                        found = step.answers.indices.toList()
                         isGivenAway = true
-                        selected = emptySet()
+                        selected = emptyList()
                         onSolved()
                     })
                 }
             }
             // Below the buttons, so that they stay where they are.
-            if (isWrong && selected in found) {
+            if (isWrong && answer in found) {
                 Reply("Already found", "You have that one. Look for a different set.", isRight = false, Mood.THINKING)
             } else if (isWrong) {
                 Reply("Not that one", step.hint, isRight = false, Mood.THINKING)
@@ -285,8 +289,8 @@ private fun Count(step: CountStep, onSolved: () -> Unit) {
 
 @Composable
 private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
-    var selected by remember { mutableStateOf(emptyList<Card>()) }
-    var isDone by remember { mutableStateOf(false) }
+    var selected by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
+    var isDone by rememberSaveable { mutableStateOf(false) }
     step.board?.let { FigureView(it) }
     TableText(
         if (step.isDealer) "You deal, so this is your crib." else "The computer deals, so this is their crib.",
@@ -323,9 +327,9 @@ private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
 
 @Composable
 private fun Play(step: PlayStep, onSolved: () -> Unit) {
-    var selected by remember { mutableStateOf<Card?>(null) }
-    var isWrong by remember { mutableStateOf(false) }
-    var isDone by remember { mutableStateOf(false) }
+    var selected by rememberSaveable(stateSaver = CardSaver) { mutableStateOf(null) }
+    var isWrong by rememberSaveable { mutableStateOf(false) }
+    var isDone by rememberSaveable { mutableStateOf(false) }
     val count = step.sequence.sumOf { it.card.rank.value }
 
     if (step.sequence.isEmpty()) {
@@ -388,8 +392,8 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
 
 @Composable
 private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
-    var wrong by remember { mutableStateOf(emptySet<Int>()) }
-    var isDone by remember { mutableStateOf(false) }
+    var wrong by rememberSaveable { mutableStateOf(emptySet<Int>()) }
+    var isDone by rememberSaveable { mutableStateOf(false) }
     step.figure?.let { FigureView(it) }
     step.options.forEachIndexed { i, option ->
         val isAnswer = isDone && i == step.answer
@@ -421,3 +425,10 @@ private fun Quiz(step: QuizStep, onSolved: () -> Unit) {
             Reply("Not quite", "Have another go.", isRight = false, Mood.THINKING, occasion = wrong)
     }
 }
+
+private val CardSaver = Saver<Card?, String>(save = { it?.code }, restore = Card::parse)
+
+private val CardsSaver = listSaver<List<Card>, String>(
+    save = { cards -> cards.map { it.code } },
+    restore = { it.map(Card::parse) },
+)

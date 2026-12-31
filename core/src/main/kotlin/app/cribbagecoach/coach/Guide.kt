@@ -87,13 +87,7 @@ object Guide {
                     "The last card scores 1 point, or 2 if it brings the count to exactly 31.",
             )
             laid == listOf(Seat.COMPUTER) -> answerLeadNote(play)
-            laid == listOf(Seat.YOU, Seat.COMPUTER) && isFirstRound -> GuideNote(
-                "second-card",
-                "Look for points",
-                "The computer played ${play.sequence.last().card}, so the count is ${play.count}. " +
-                    "You score 2 points if you bring it to 15 or 31, and 2 if you match the last card. " +
-                    "If the last three or more cards make a run, in any order, you score 1 point for each.",
-            )
+            laid == listOf(Seat.YOU, Seat.COMPUTER) && isFirstRound -> secondCardNote(play)
             else -> null
         }
     }
@@ -122,6 +116,18 @@ object Guide {
                 },
         )
     }
+
+    private fun secondCardNote(play: PlayState): GuideNote = GuideNote(
+        "second-card",
+        "Look for points",
+        "The computer played ${play.sequence.last().card}, so the count is ${play.count}. " +
+            if (play.count in 5..14) {
+                "You score 2 points if you bring it to 15 now or to 31 later, and 2 if you match the last card. "
+            } else {
+                "No single card makes 15 or 31 from here, but you score 2 points if you match the last card. "
+            } +
+            "If the last three or more cards make a run, in any order, you score 1 point for each.",
+    )
 
     private fun restartNote(play: PlayState): GuideNote {
         val round = play.finished.last()

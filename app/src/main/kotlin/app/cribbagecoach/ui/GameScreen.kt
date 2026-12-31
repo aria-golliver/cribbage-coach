@@ -129,7 +129,8 @@ private fun Header(table: TableState, onScoring: () -> Unit, onSettings: (() -> 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarIcon(R.drawable.ic_back, "Back", onClose)
-        ScoreChip("You", "You deal", Seat.YOU, table, Modifier.weight(0.8f))
+        // Kept apart from the next one, or large text reads "You deal Computer".
+        ScoreChip("You", "You deal", Seat.YOU, table, Modifier.weight(0.8f).padding(end = 8.dp))
         ScoreChip("Computer", "Computer deals", Seat.COMPUTER, table, Modifier.weight(1.2f))
         BarIcon(R.drawable.ic_scoring, "Scoring chart", onScoring)
         if (onSettings != null) BarIcon(R.drawable.ic_settings, "Settings", onSettings)

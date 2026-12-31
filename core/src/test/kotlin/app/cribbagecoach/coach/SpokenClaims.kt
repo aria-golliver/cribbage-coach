@@ -49,7 +49,7 @@ class Spoken(text: String, private val position: Any) {
 }
 
 fun assertReadable(title: String, text: String) {
-    assertTrue(title.isNotBlank() && title.length <= 40, "Title: \"$title\"")
+    assertTrue(title.isNotBlank() && title.plainSuits().length <= 40, "Title: \"$title\"")
     assertTrue(text.isNotBlank() && text.length <= 260, "Text of ${text.length}: \"$text\"")
     assertTrue(text.split(". ").size <= 3, "Too many sentences: \"$text\"")
     assertTrue(text.endsWith(".") && ".." !in text && "  " !in text && "null" !in text, "Text: \"$text\"")

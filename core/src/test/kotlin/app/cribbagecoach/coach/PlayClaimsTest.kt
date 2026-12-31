@@ -125,9 +125,11 @@ class PlayClaimsTest {
         fun subject(named: String) = cardsIn(named).singleOrNull() ?: card
 
         assertTrue(cardsIn(text).none { it in view.unseen }, "$text\n$view")
-        spoken.claim("last card, so there is nothing") { isLastCard }
-        spoken.claim("only card you can play") { view.playable.size == 1 && !isLastCard }
-        spoken.claim("You can only play") { view.playable.size > 1 && view.playable.distinctBy { it.rank }.size == 1 }
+        spoken.claim("With one card left") { isLastCard }
+        spoken.claim("None of your other cards fit") { view.playable.size == 1 && !isLastCard }
+        spoken.claim("Only your (\\w+) fit") { (ranks) ->
+            view.playable.size > 1 && view.playable.all { it.rank == card.rank } && ranks == card.rank.many
+        }
 
         spoken.claim("(?:^|\\. |: )($CARD) (?:makes|pairs)[^.]* for (\\d+) points(, plus 1)?") { (named, worth, plus) ->
             val laid = cardsIn(named).single()
@@ -143,8 +145,11 @@ class PlayClaimsTest {
             view.playable.any { view.score + points(it) + lastCardPoint(it) >= GAME_POINTS }
         }
         spoken.claim("You scored (\\d+)") { (scored) -> points(card) + lastCardPoint(card) == scored.toInt() }
-        spoken.claim("($CARD) would score (\\d+) points? now") { (named, worth) ->
+        spoken.claim("Playing ($CARD) instead would score (\\d+) points?") { (named, worth) ->
             cardsIn(named).single().let { points(it) + lastCardPoint(it) } == worth.toInt()
+        }
+        spoken.claim("Playing ($CARD) instead [^.]* it comes out (behind|about even)") { (named, place) ->
+            (place == "behind") == net(cardsIn(named).single()) < net(card)
         }
 
         spoken.claim("computer cannot answer") { view.opponentSaidGo || view.opponentCards == 0 }
@@ -168,7 +173,8 @@ class PlayClaimsTest {
                 (lead == card || card.rank.value > 4 || winners(card).isNotEmpty())
         }
         spoken.claim(
-            "($CARD) (?:would leave|leaves) the count at (5|21), (?:where|and then) any 10, J, Q or K makes (15|31)",
+            "($CARD) (?:instead would leave|leaves) the count at (5|21), " +
+                "(?:where|and then) any 10, J, Q or K makes (15|31)",
         ) { (named, count, total) ->
             countOn(cardsIn(named).single()) == count.toInt() && total.toInt() == count.toInt() + 10
         }
@@ -216,11 +222,11 @@ class PlayClaimsTest {
         ) { (ranks, worth, reason) ->
             isReply(card, ranks, worth, reason) && worth.toInt() == replies(card).values.max()
         }
-        spoken.claim("now an? (\\w+) gives the computer (\\d+) \\(([^)]*)\\)") { (rank, worth, reason) ->
+        spoken.claim("then an? (\\w+) gives the computer (\\d+) \\(([^)]*)\\)") { (rank, worth, reason) ->
             isReply(card, rank, worth, reason)
         }
         spoken.claim(
-            "($CARD) would score [^.]* then an? (\\w+) would give the computer (\\d+) \\(([^)]*)\\)",
+            "Playing ($CARD) instead [^.]* then an? (\\w+) would give the computer (\\d+) \\(([^)]*)\\)",
         ) { (named, rank, worth, reason) ->
             isReply(cardsIn(named).single(), rank, worth, reason)
         }
@@ -286,13 +292,14 @@ class PlayClaimsTest {
             earned.getValue(card) == earned.getValue(nets.maxBy { it.value }.key)
         }
         spoken.claim("($CARD) comes out ahead") { (named) -> net(cardsIn(named).single()) == nets.values.max() }
-        spoken.claim("little to choose between your cards") {
-            if (late == null) nets.values.max() - nets.values.min() <= 0.4
-            else late.all.maxOf { it.win } - late.all.minOf { it.win } <= 0.025
+        spoken.claim("little to choose between ($CARD) and your other cards") { (named) ->
+            cardsIn(named).single() == card &&
+                if (late == null) nets.values.max() - nets.values.min() <= 0.4
+                else late.all.maxOf { it.win } - late.all.minOf { it.win } <= 0.025
         }
-        spoken.claim("($CARD) would do about as well") { (named) -> late!!.isNoBetter(named) }
+        spoken.claim("($CARD) would have done about as well") { (named) -> late!!.isNoBetter(named) }
         spoken.claim(
-            "($CARD) is worth about (\\d+|half a) points? more on average, but at this score that hardly matters",
+            "($CARD) was worth about (\\d+|half a) points? more on average, but at this score that hardly matters",
         ) { (named, points) ->
             val gain = net(cardsIn(named).single()) - net(card)
             abs(gain - (points.toDoubleOrNull() ?: 0.5)) <= 0.5 && late!!.isNoBetter(named)
@@ -300,9 +307,9 @@ class PlayClaimsTest {
         spoken.claim("($CARD) comes out about even with ($CARD)") { (named, other) ->
             net(cardsIn(other).single()) - net(cardsIn(named).single()) <= 0.4
         }
-        spoken.claim("($CARD) comes out about (half|\\d+)[^.]* better on average") { (named, size) ->
-            val gain = net(cardsIn(named).single()) - net(card)
-            abs(gain - (size.toDoubleOrNull() ?: 0.5)) <= 0.5
+        spoken.claim("($CARD) comes out about (half|\\d+)[^.]* worse on average") { (named, size) ->
+            val loss = net(better.single()) - net(card)
+            cardsIn(named).single() == card && abs(loss - (size.toDoubleOrNull() ?: 0.5)) <= 0.5
         }
         spoken.claim("You keep ($CARDS) for later") { (named) ->
             cardsIn(named).all { it in view.hand - card && it.rank.value <= 4 }

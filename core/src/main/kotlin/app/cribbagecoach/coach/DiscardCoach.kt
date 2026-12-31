@@ -30,8 +30,10 @@ internal class DiscardCoach(private val view: PlayerView) : Study {
         val verdict = if (endgame == null) verdictOn(points, TOO_CLOSE_TO_MATTER, SMALL_COST) else verdictOnGames(cost)
         return when (verdict) {
             Verdict.BEST -> Feedback(verdict, "Good toss", praise(yours), emptySet())
-            Verdict.FINE ->
-                Feedback(verdict, "Slightly better: ${best.toss.named()}", correction(yours, cost), better, cost)
+            Verdict.FINE -> {
+                val title = "Tossing ${best.toss.named()} was slightly better"
+                Feedback(verdict, title, correction(yours, cost), better, cost)
+            }
             Verdict.COSTLY ->
                 Feedback(verdict, "A better toss: ${best.toss.named()}", correction(yours, cost), better, cost)
         }

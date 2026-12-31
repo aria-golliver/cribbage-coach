@@ -44,7 +44,7 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         val pegs = outlook.pegsAfter(next)
         return when {
             !outlook.isAlone -> null
-            pegs.isEmpty() -> "The computer cannot answer, so you can play again after this."
+            pegs.isEmpty() -> "The computer cannot answer, so you can play again."
             else -> "The computer cannot answer, so next your $next ${pegs.asDeed()}."
         }
     }
@@ -100,8 +100,8 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
     /** For a card that scores more straight away than this one but is no better in the end. */
     fun passedUp(outlook: CardOutlook): String? = showier(outlook)?.let { showy ->
         val drawback = when {
-            showy.net >= outlook.net -> "but this comes out about even in the end"
-            else -> bigReply(showy) ?: "but this comes out ahead over the rest of the play"
+            showy.net >= outlook.net -> "but it comes out about even in the end"
+            else -> bigReply(showy) ?: "but it comes out behind over the rest of the play"
         }
         wouldScore(showy, drawback)
     }
@@ -114,7 +114,7 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         all.maxBy { it.pointsNow }.takeIf { it.pointsNow > outlook.pointsNow }
 
     private fun wouldScore(showy: CardOutlook, drawback: String): String =
-        "${showy.card} would score ${points(showy.pointsNow)} now, $drawback."
+        "Playing ${showy.card} instead would score ${points(showy.pointsNow)}, $drawback."
 
     private fun bigReply(showy: CardOutlook): String? {
         val (rank, worth) = showy.threats.maxByOrNull { it.value } ?: return null
@@ -127,8 +127,9 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
             .takeIf { view.sequence.isEmpty() && !outlook.invitesTenCard && all.any { it.invitesTenCard } }
 
     fun avoidedCount(outlook: CardOutlook): String? =
-        all.find { it.invitesTenCard && !outlook.invitesTenCard }
-            ?.let { "${it.card} would leave the count at ${it.count}, where $ANY_TEN_CARD makes ${it.count + 10}." }
+        all.find { it.invitesTenCard && !outlook.invitesTenCard }?.run {
+            "Playing $card instead would leave the count at $count, where $ANY_TEN_CARD makes ${count + 10}."
+        }
 
     fun tenCardThreat(outlook: CardOutlook): String =
         "${outlook.card} leaves the count at ${outlook.count}, and then $ANY_TEN_CARD makes ${outlook.count + 10}."

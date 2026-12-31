@@ -41,7 +41,7 @@ internal class PlayComparison(
         yours.invitesTenCard && !best.invitesTenCard -> facts.tenCardThreat(yours)
         yours.pointsNow > best.pointsNow && yours.threats.isNotEmpty() -> {
             val (rank, worth) = yours.threats.maxBy { it.value }
-            "You scored ${points(yours.pointsNow)}, but now ${rank.one} gives the computer $worth " +
+            "You scored ${points(yours.pointsNow)}, but then ${rank.one} gives the computer $worth " +
                 "(${yours.pegsFor(rank).asReason()})."
         }
         !isMoreExposed() -> averageReply()

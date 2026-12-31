@@ -136,7 +136,7 @@ private fun Screen(
             finished = model.finishedLessons,
             hasGame = model.hasGame,
             five = model.five,
-            mistakes = model.practice.mistakes.size,
+            mistakes = model.ownMistakes,
             pastGames = model.pastGames.size,
             onLesson = { open(Route.LESSON + it) },
             onGuidedGame = {

@@ -19,6 +19,7 @@ import app.cribbagecoach.lessons.Drills
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.review.GameRecord
+import app.cribbagecoach.review.OwnMistakes
 import app.cribbagecoach.review.Practice
 import app.cribbagecoach.review.Question
 import app.cribbagecoach.review.Round
@@ -164,6 +165,8 @@ class AppViewModel(private val store: Store) : ViewModel() {
 
     fun answerInFive(question: Question, feedback: Feedback) =
         update(practice.answeredInFive(question, feedback, today))
+
+    val ownMistakes: OwnMistakes get() = practice.ownMistakes(today)
 
     fun startOwnMistakes() = update(practice.startOwn(today))
 

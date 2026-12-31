@@ -180,17 +180,27 @@ class PracticeTest {
     }
 
     @Test
-    fun `own mistakes can be practiced whether or not they are due`() {
+    fun `a round of own mistakes asks those that are due`() {
         val practice = afterMistakes(1, 2, 3, 4).answer(1, right, MONDAY + 1).answer(3, wrong, MONDAY + 1)
-        fun orderOn(day: Long) = practice.startOwn(day).own?.questions?.map { it.view }
-        assertEquals(listOf(2, 4, 3, 1).map(::position), orderOn(MONDAY + 1))
-        assertEquals(listOf(2, 3, 4, 1).map(::position), orderOn(MONDAY + 2))
-        assertEquals(listOf(1, 2, 3, 4).map(::position), orderOn(MONDAY + 4))
-        assertNull(Practice().startOwn(MONDAY).own?.next)
+        for ((day, due) in listOf(0 to emptyList(), 1 to listOf(2, 4), 2 to listOf(2, 3, 4), 4 to listOf(1, 2, 3, 4))) {
+            assertEquals(OwnMistakes(due.size, resting = 4 - due.size), practice.ownMistakes(MONDAY + day))
+            assertEquals(due.map(::position), practice.startOwn(MONDAY + day).own?.questions?.map { it.view })
+        }
 
         // Right on a second day, though it was not due yet.
         val learned = practice.answer(1, right, MONDAY + 2)
         assertEquals(practice.mistakes.drop(1), learned.mistakes)
+    }
+
+    @Test
+    fun `the player is told how many mistakes are due, or else that they come back`() {
+        val said = mapOf(
+            OwnMistakes(due = 3, resting = 11) to "3 choices to get right.",
+            OwnMistakes(due = 1, resting = 0) to "One choice to get right.",
+            OwnMistakes(due = 0, resting = 11) to "Nothing due today. 11 come back in the next few days.",
+            OwnMistakes(due = 0, resting = 1) to "Nothing due today. One comes back in the next few days.",
+        )
+        assertEquals(said, said.mapValues { (mistakes) -> mistakes.summary() })
     }
 
     @Test

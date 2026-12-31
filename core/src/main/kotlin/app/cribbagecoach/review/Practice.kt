@@ -51,19 +51,23 @@ data class Practice(
      */
     fun startFive(today: Long, drills: Drills): Practice {
         if (fiveOn(today) != null) return this
-        val own = mistakes.filter { it.dueOn <= today }.take(QUESTIONS_A_DAY).map { it.question }
+        val own = due(today).take(QUESTIONS_A_DAY)
         val new = List(QUESTIONS_A_DAY - own.size) { if (it % 2 == 0) drills.nextPlay() else drills.nextDiscard().view }
         return copy(five = Round(today, own + new.map { Question(it) }))
     }
 
-    /** Starts a round of all of the player's own mistakes, those that are due first. */
-    fun startOwn(today: Long): Practice {
-        val (due, resting) = mistakes.partition { it.dueOn <= today }
-        return startOwn(today, (due + resting.sortedBy { it.dueOn }).map { it.question })
-    }
+    /** Starts a round of the player's own mistakes that are due. */
+    fun startOwn(today: Long): Practice = startOwn(today, due(today))
 
     /** Starts a round of some of the player's own mistakes. */
     fun startOwn(today: Long, questions: List<Question>): Practice = copy(own = Round(today, questions))
+
+    private fun due(today: Long): List<Question> = mistakes.filter { it.dueOn <= today }.map { it.question }
+
+    fun ownMistakes(today: Long): OwnMistakes {
+        val due = due(today).size
+        return OwnMistakes(due, resting = mistakes.size - due)
+    }
 
     /** Takes in the costly choices of a game, even those that were taken back. */
     fun afterGame(choices: List<Choice>, today: Long): Practice =
@@ -100,6 +104,18 @@ data class Practice(
             }
         }
         return copy(mistakes = after)
+    }
+}
+
+/** How many of the player's own mistakes are due, and how many come up again later. */
+data class OwnMistakes(val due: Int, val resting: Int) {
+
+    /** What the button for them says. */
+    fun summary(): String = when {
+        due == 1 -> "One choice to get right."
+        due > 1 -> "$due choices to get right."
+        resting == 1 -> "Nothing due today. One comes back in the next few days."
+        else -> "Nothing due today. $resting come back in the next few days."
     }
 }
 

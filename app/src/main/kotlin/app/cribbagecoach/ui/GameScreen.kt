@@ -42,6 +42,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -83,7 +85,7 @@ fun GameScreen(
     val isAnswering = table.asksForCount && isReady
     val counting = table.scene == Scene.SHOW || (table.scene == Scene.GAME_OVER && table.game.lastCounted != null)
     val hasCoach = session.settings.coach || table.guided
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().semantics { paneTitle = "Game" }) {
         Column(Modifier.fillMaxSize().padding(bottom = 8.dp)) {
             Header(table, onScoring, onSettings, onClose)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
@@ -349,7 +351,7 @@ private fun CountPanel(
 @Composable
 private fun UpNext(hand: ShownHand, table: TableState, isFaceUp: Boolean) {
     val starter = table.game.starter ?: return
-    Text(hand.title(), style = MaterialTheme.typography.titleLarge)
+    Title(hand)
     if (isFaceUp) {
         CardRow(hand.cards.sortedWith(Card.ByRank), starter = starter)
     } else {
@@ -361,26 +363,30 @@ private fun UpNext(hand: ShownHand, table: TableState, isFaceUp: Boolean) {
     }
 }
 
-private fun ShownHand.title(): String = describe().replaceFirstChar(Char::uppercase)
+@Composable
+private fun Title(hand: ShownHand) = Text(
+    hand.describe().replaceFirstChar(Char::uppercase),
+    Modifier.semantics { heading() },
+    style = MaterialTheme.typography.titleLarge,
+)
 
 @Composable
 private fun Counted(hand: ShownHand, table: TableState, hasCoach: Boolean) {
     val starter = table.game.starter ?: return
     if (table.game.winner != null) Result(table.game)
-    val title = @Composable { Text(hand.title(), style = MaterialTheme.typography.titleLarge) }
     val ownCount = table.ownCount?.takeIf { it.turn == hand.turn }
     if (ownCount == null) {
-        title()
+        Title(hand)
     } else {
         val result = "You said ${ownCount.guess}" +
             if (ownCount.isRight) ", and that's right." else ". It's ${ownCount.actual}."
         // Once the game is over, the coach is needed beside the result.
         if (hasCoach && table.game.winner == null) {
-            CoachSays(if (ownCount.isRight) Mood.CHEERING else Mood.SORRY, beside = title) {
+            CoachSays(if (ownCount.isRight) Mood.CHEERING else Mood.SORRY, beside = { Title(hand) }) {
                 PaperText(result, style = MaterialTheme.typography.bodyLarge)
             }
         } else {
-            title()
+            Title(hand)
             TableText(result)
         }
     }
@@ -398,7 +404,11 @@ private fun Result(game: GameState, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Standing(if (won) Pose.CHEERING else Pose.COMFORTING, 96.dp)
         Column(Modifier.weight(1f)) {
-            Text(if (won) "You win" else "The computer wins", style = MaterialTheme.typography.displaySmall)
+            Text(
+                if (won) "You win" else "The computer wins",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.displaySmall,
+            )
             TableText("${game.scores.you} to ${game.scores.computer}.$margin")
         }
     }
@@ -452,6 +462,7 @@ private fun Note(note: GuideNote, place: Alignment, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
+            .semantics { paneTitle = note.title }
             // Dims past the edges too, because this box stops short of the system bars.
             .drawBehind { drawRect(Palette.shade, Offset(-size.width, -size.height), size * 3f) }
             // Keeps the table behind it from being touched.

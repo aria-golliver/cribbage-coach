@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -125,9 +126,13 @@ fun Paper(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     }
 }
 
+/** The top of a page. Its [title] is also what a screen reader says when the page opens. */
 @Composable
 fun TopBar(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().semantics { paneTitle = title }.padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         BarIcon(R.drawable.ic_back, "Back", onClose)
         Text(
             title,

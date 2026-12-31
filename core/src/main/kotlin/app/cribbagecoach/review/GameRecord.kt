@@ -26,7 +26,10 @@ data class GameRecord(
 
     val takenBack: Int get() = choices.size - stood.size
 
-    /** How often the player asked for a hint. The choice after a move taken back is marked as hinted without that. */
+    /**
+     * How many choices the player had a hint for. The one after a move taken back is marked as hinted too, but only
+     * because the coach had said what was wrong with that move.
+     */
     val hints: Int
         get() = choices.indices.count { choices[it].hinted && choices.getOrNull(it - 1)?.takenBack != true }
 
@@ -57,15 +60,9 @@ data class GameRecord(
                 total - asGoodAsAny == 1 -> add("The other one did not cost you much.")
                 else -> add("None of the others cost you much.")
             }
-            if (hints > 0) add("You asked for a hint ${times(hints)}.")
+            if (hints > 0) add("You had a hint for ${if (hints == 1) "one choice" else "$hints choices"}.")
             if (takenBack > 0) add(if (takenBack == 1) "You took one move back." else "You took $takenBack moves back.")
         }
         return sentences.joinToString(" ")
     }
-}
-
-private fun times(n: Int): String = when (n) {
-    1 -> "once"
-    2 -> "twice"
-    else -> "$n times"
 }

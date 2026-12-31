@@ -63,9 +63,9 @@ class GameRecordTest {
             good + fine + fine to "3 of your 5 choices were as good as any. None of the others cost you much.",
             good + costly to "3 of your 4 choices were as good as any. This one cost you the most.",
             good + costly + fine + costly to "3 of your 6 choices were as good as any. These 2 cost you the most.",
-            good + hinted to "All 4 of your choices were as good as any. You asked for a hint once.",
+            good + hinted to "All 4 of your choices were as good as any. You had a hint for one choice.",
             good + hinted + hinted + hinted + takenBack to
-                "All 6 of your choices were as good as any. You asked for a hint 3 times. You took one move back.",
+                "All 6 of your choices were as good as any. You had a hint for 3 choices. You took one move back.",
             emptyList<Choice>() to "This game began in an older version of the app, which did not keep your choices.",
         )
         assertEquals(said, said.mapValues { (choices) -> record(choices).summary() })

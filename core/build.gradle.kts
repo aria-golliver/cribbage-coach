@@ -28,5 +28,6 @@ dependencies {
 tasks.test {
     useJUnit()
     maxHeapSize = "1g"
-    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    // The longest tests use every processor by themselves, so more than 4 at once would not be faster.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 }

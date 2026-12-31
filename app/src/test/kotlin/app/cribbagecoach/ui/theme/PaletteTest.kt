@@ -37,6 +37,13 @@ class PaletteTest {
         }
     }
 
+    /** The first lesson calls them that. */
+    @Test
+    fun `your pegs are red and the computer's are blue`() = with(Palette) {
+        assertTrue(you.red > maxOf(you.green, you.blue), "Yours are $you")
+        assertTrue(computer.blue > maxOf(computer.red, computer.green), "The computer's are $computer")
+    }
+
     private fun check(name: String, front: Color, behind: Color, needed: Float) {
         val (dark, light) = listOf(front.luminance(), behind.luminance()).sorted()
         val contrast = (light + 0.05f) / (dark + 0.05f)

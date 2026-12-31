@@ -34,8 +34,10 @@ fun FigureView(figure: Figure, modifier: Modifier = Modifier) {
         is Figure.Count -> CountBreakdown(figure.hand, figure.starter, figure.isCrib, modifier)
         is Figure.Play -> Captioned(figure.caption, modifier) { PlaySequence(figure.sequence) }
         is Figure.Board -> Captioned(figure.caption, modifier) {
-            val scores = PerSeat(figure.you, figure.computer)
-            Board(scores, scores)
+            Board(
+                scores = PerSeat(figure.you, figure.computer),
+                backPegs = PerSeat(figure.youBefore, figure.computerBefore),
+            )
         }
         is Figure.Table -> PointsTable(figure.rows, modifier)
     }

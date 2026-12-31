@@ -72,6 +72,12 @@ class LessonClaimsTest {
     }
 
     @Test
+    fun `the first board shows both pegs of each player`() {
+        val board = figureOf("A race to 121") as Figure.Board
+        assertTrue(board.youBefore < board.you && board.computerBefore < board.computer, "$board")
+    }
+
+    @Test
     fun `a caption that names points leaves none out`() {
         val named = Regex("""\b(\d+) points?\b""")
         val captions = allSteps.mapNotNull { placed ->

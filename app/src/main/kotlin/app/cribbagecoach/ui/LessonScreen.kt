@@ -182,7 +182,7 @@ private fun Reply(
 ) {
     val place = remember { BringIntoViewRequester() }
     LaunchedEffect(occasion) { place.bringIntoView() }
-    CoachSays(mood, Modifier.bringIntoViewRequester(place), paper = Modifier.announced(), occasion = occasion) {
+    CoachSays(mood, Modifier.bringIntoViewRequester(place), occasion = occasion) {
         PaperText(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -190,6 +190,8 @@ private fun Reply(
         )
         PaperText(text)
     }
+    Announcement(title, "$title $occasion")
+    Announcement(text, "$text $occasion")
 }
 
 @Composable

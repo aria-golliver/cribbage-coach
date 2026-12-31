@@ -24,7 +24,7 @@ data class Remark(val title: String, val text: String, val verdict: Verdict? = n
 private fun TableState.remark(): Remark? =
     hint?.let { Remark(it.title, it.text) } ?: feedback?.let { Remark(it.title, it.text, it.verdict) }
 
-/** What has just happened, and under it what the coach makes of it. Until she has something to say, that is [opening]. */
+/** What has just happened, and what the coach makes of it. Until she has something to say, that is the [opening]. */
 @Composable
 fun Remarks(table: TableState, opening: Remark?, isShort: Boolean, log: @Composable () -> Unit) {
     val current = table.remark() ?: opening
@@ -70,6 +70,8 @@ fun Remarks(table: TableState, opening: Remark?, isShort: Boolean, log: @Composa
         }
         if (isOpen) PaperText(said.text)
     }
-    Announcement(current?.title.orEmpty())
+    // Two moves in a row can both be a "Good play", for different reasons.
+    val occasion = current?.text.orEmpty()
+    Announcement(current?.title.orEmpty(), occasion)
     Announcement(current?.text?.takeIf { isOpen }.orEmpty())
 }

@@ -74,19 +74,19 @@ fun inCards(n: Int): String = if (n == 1) "1 card" else "$n cards"
 fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
 
 /**
- * Has a screen reader say each new [text] once, after what it is still saying. Android now advises to have a part of
- * the screen [announced] instead, but that is read out again whenever anything in it moves, and its words are dropped
- * if newer ones come before their turn, as they do when the computer answers a move.
+ * Has a screen reader say [text] once for each new [occasion], after what it is still saying. Android now advises to
+ * have a part of the screen [announced] instead, but that is read out again whenever anything in it moves, and its
+ * words are dropped if newer ones come before their turn, as they do when the computer answers a move.
  */
 @Composable
-fun Announcement(text: String) {
+fun Announcement(text: String, occasion: String = text) {
     val view = LocalView.current
     // Kept while another page is open, or the same would be said again on the way back.
-    var said by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(text) {
+    var last by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(text, occasion) {
         @Suppress("DEPRECATION")
-        if (text.isNotEmpty() && text != said) view.announceForAccessibility(text)
-        said = text
+        if (text.isNotEmpty() && occasion != last) view.announceForAccessibility(text)
+        last = if (text.isEmpty()) "" else occasion
     }
 }
 

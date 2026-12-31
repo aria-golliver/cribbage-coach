@@ -81,7 +81,10 @@ class AppFlowTest {
     }
 
     @After
-    fun close() = app.close()
+    fun close() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.setOnAccessibilityEventListener(null)
+        app.close()
+    }
 
     @Test
     fun everyLessonCanBeFinished() {
@@ -145,12 +148,26 @@ class AppFlowTest {
         button("Learn to play").performClick()
         openFromList(lesson.title)
         val (one, another) = (lesson.steps[i] as FindStep).cards
+        val said = listen()
         card(one).performClick()
         button("Check").performClick()
         compose.onNodeWithText("Not that one").assertExists()
         // If the reply went away now, the cards could move away from under the next tap.
         card(another).performClick()
         compose.onNodeWithText("Not that one").assertExists()
+        card(one).performClick()
+        button("Check").performClick()
+        compose.waitUntil(TIMEOUT) { said.count { it == "Not that one" } == 2 }
+    }
+
+    /** What a screen reader is told from now on. */
+    private fun listen(): List<String> {
+        val said = CopyOnWriteArrayList<String>()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.setOnAccessibilityEventListener {
+            @Suppress("DEPRECATION")
+            if (it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT) said += it.text.joinToString()
+        }
+        return said
     }
 
     @Test
@@ -267,12 +284,7 @@ class AppFlowTest {
         open()
         button("Continue your game").performClick()
         waitFor(hasText("Choose two for the crib"))
-        val said = CopyOnWriteArrayList<String>()
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.setOnAccessibilityEventListener {
-            @Suppress("DEPRECATION")
-            if (it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT) said += it.text.joinToString()
-        }
+        val said = listen()
         for (c in DiscardAnalyzer.analyze(yourHand(), isDealer = true).first().toss) card(c).performClick()
         pressMain()
         waitFor(hasText("Choose a card to play"))
@@ -281,7 +293,6 @@ class AppFlowTest {
         compose.onNodeWithText("During the play").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor(hasText("Choose a card to play"))
-        automation.setOnAccessibilityEventListener(null)
 
         val lead = said.lastOrNull().orEmpty()
         assertTrue("The computer's card is not in $said", lead.startsWith("The computer plays "))
@@ -289,7 +300,7 @@ class AppFlowTest {
         assertEquals(listOf("Good toss", "The computer tosses two cards.", starter, lead), said)
     }
 
-    /** All that Android keeps when it closes an app in the background is which page was open and how far down it was. */
+    /** All that Android keeps when it closes an app in the background is which page was open, and where on it. */
     private fun closeInTheBackground() {
         app.onActivity { it.viewModelStore.clear() }
         app.recreate()

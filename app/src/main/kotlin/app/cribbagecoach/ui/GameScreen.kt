@@ -328,8 +328,10 @@ private fun CountPanel(
 ) {
     val last = table.game.lastCounted
     val next = table.game.nextCount?.let(table.game::shownHand)
+    // Each hand starts at the top of the page, however far the one before was scrolled.
+    val scroll = key(isAnswering, table.game.counted) { rememberScrollState() }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {

@@ -15,7 +15,6 @@ import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.PlayedCard
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Seat
-import app.cribbagecoach.rules.ShowTurn
 import app.cribbagecoach.rules.viewFor
 import app.cribbagecoach.session.Narrator.WAIT
 import kotlin.coroutines.CoroutineContext
@@ -130,7 +129,11 @@ class GameSession(
             Phase.PLAY ->
                 if (game.mustSayGo(Seat.YOU)) perform(GameAction.SayGo(Seat.YOU))
                 else choose(GameAction.PlayCard(Seat.YOU, table.selected.single()))
-            Phase.SHOW -> perform(if (game.nextCount == null) GameAction.Deal else GameAction.Count)
+            Phase.SHOW -> when {
+                game.nextCount == null -> perform(GameAction.Deal)
+                isYoursToCount -> askForCount()
+                else -> perform(GameAction.Count)
+            }
             Phase.GAME_OVER -> Unit
         }
     }
@@ -141,6 +144,12 @@ class GameSession(
         // Without the flash and the news, or an earlier move would seem to happen once more.
         _table.value = before.copy(selected = emptyList(), flash = null, news = emptyList())
         offerChoices()
+    }
+
+    /** The player is ready to work out their own count. Until now, the one before was still up. */
+    private fun askForCount() {
+        _table.update { it.copy(asksForCount = true) }
+        work = scope.launch { delay(SECOND_TAP) }
     }
 
     /** Counts the player's own hand after they have worked it out for themselves. */
@@ -157,6 +166,7 @@ class GameSession(
         work = scope.launch {
             openChoice?.askForHint()
             offerChoices()
+            delay(SECOND_TAP)
         }
     }
 
@@ -268,8 +278,8 @@ class GameSession(
 
     /** Lets the computer play until the player has something to do or to read. */
     private suspend fun carryOn() {
-        // A hand that has been counted and a final score are there to be looked at.
-        if (game.lastCounted != null || game.winner != null) delay(SECOND_TAP)
+        // The cut, the hands and the final score are there to be looked at.
+        if (game.dealCut != null || game.phase == Phase.SHOW || game.winner != null) delay(SECOND_TAP)
         while (true) {
             if (showNote()) return
             val move = computerMove() ?: break
@@ -313,14 +323,13 @@ class GameSession(
     private fun offerChoices() {
         val choosing = game.phase == Phase.DISCARD || (game.phase == Phase.PLAY && !game.mustSayGo(Seat.YOU))
         val choice = if (choosing) open(game.viewFor(Seat.YOU)) else null
-        val turn = game.nextCount
         _table.update {
             it.copy(
                 canChoose = choosing,
                 canAskForHint = coaching && choice != null && choice.advice == null,
                 hint = choice?.hint.takeIf { coaching },
                 feedback = choice?.correction.takeIf { coaching } ?: it.feedback,
-                asksForCount = settings.countOwnHands && turn != null && ownerOf(turn) == Seat.YOU,
+                asksForCount = isYoursToCount && (game.counted == 0 || it.asksForCount),
                 action = Narrator.mainButton(game, it.selected),
             )
         }
@@ -332,7 +341,8 @@ class GameSession(
 
     private val coaching: Boolean get() = guided || settings.coach
 
-    private fun ownerOf(turn: ShowTurn): Seat = if (turn == ShowTurn.NON_DEALER_HAND) game.nonDealer else game.dealer
+    private val isYoursToCount: Boolean
+        get() = settings.countOwnHands && game.nextCount?.let(game::shownHand)?.owner == Seat.YOU
 
     private fun flashFor(events: List<GameEvent>, last: ScoreFlash?): ScoreFlash? {
         val scored = events.mapNotNull { event ->
@@ -352,8 +362,8 @@ class GameSession(
         val CARRY_ON = TableAction("Carry on")
 
         /**
-         * How long the button takes to come back to life when there is something new to look at. Without this pause,
-         * a double tap would skip the comment on a costly move, a hand that has been counted or the final score.
+         * How long a button does nothing when it takes the place of one that was just pressed. Without this pause, a
+         * double tap would skip what the first tap has brought up, or answer a question before it can be read.
          */
         val SECOND_TAP = 400.milliseconds
 

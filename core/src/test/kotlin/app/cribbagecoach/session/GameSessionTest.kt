@@ -7,6 +7,7 @@ import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.Seat
+import app.cribbagecoach.rules.cardsOf
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -283,6 +284,58 @@ class GameSessionTest {
         assertFalse(sitting.table.isStored, "A new game can already take its place")
         sitting.settle()
         assertTrue(sitting.table.isStored)
+    }
+
+    @Test
+    fun `a second tap on the button does not skip the cut for the deal`() = runTest {
+        val sitting = Sitting(this, NewGame)
+        sitting.pressTwice(this, GameSession::act)
+        assertEquals(Scene.CUT_FOR_DEAL, sitting.table.scene)
+        assertNotNull(sitting.table.game.dealCut)
+    }
+
+    @Test
+    fun `a second tap that closes an explanation does not count the hand behind it`() = runTest {
+        val sitting = Sitting(this, SavedGame(Hand.lead.copy(phase = Phase.SHOW), guided = true))
+        sitting.settle()
+        assertNotNull(sitting.table.note)
+        sitting.pressTwice(this, GameSession::dismissNote)
+        assertEquals(0, sitting.table.game.counted)
+    }
+
+    @Test
+    fun `a second tap on the hint does not toss the cards already chosen`() = runTest {
+        val sitting = Sitting(this, SavedGame(Hand.toss))
+        cardsOf("5D KS").forEach(sitting.session::tap)
+        sitting.pressTwice(this, GameSession::askForHint)
+        assertNotNull(sitting.table.hint)
+        assertEquals(Scene.DISCARD, sitting.table.scene)
+    }
+
+    @Test
+    fun `a second tap on the button that asks for a count does not answer`() = runTest {
+        val dealersTurn = Hand.lead.copy(phase = Phase.SHOW, dealer = Seat.YOU, counted = 1)
+        val sitting = Sitting(this, SavedGame(dealersTurn), Settings(countOwnHands = true))
+        sitting.settle()
+        assertFalse(sitting.table.asksForCount, "The hand before is still up")
+        sitting.pressTwice(this, GameSession::act) { submitCount(4) }
+        assertTrue(sitting.table.asksForCount)
+        assertEquals(1, sitting.table.game.counted)
+        sitting.session.submitCount(4)
+        sitting.settle()
+        assertEquals(2, sitting.table.game.counted)
+    }
+
+    /** Presses a button, and then quickly the [next] one that comes up in its place. */
+    private fun Sitting.pressTwice(
+        test: TestScope,
+        press: GameSession.() -> Unit,
+        next: GameSession.() -> Unit = GameSession::act,
+    ) {
+        session.press()
+        test.advanceTimeBy(300)
+        session.next()
+        settle()
     }
 
     @Test

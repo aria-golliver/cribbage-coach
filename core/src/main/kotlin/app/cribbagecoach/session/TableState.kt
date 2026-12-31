@@ -60,7 +60,7 @@ data class TableState(
     val action: TableAction = TableAction("", enabled = false),
     /** True while the player has a card to choose and nothing is in motion. */
     val canChoose: Boolean = false,
-    /** True when the player should enter their own count of the next hand. */
+    /** True while the player is to enter their own count of the next hand. */
     val asksForCount: Boolean = false,
     val ownCount: OwnCount? = null,
     /** What has just happened, newest last. */

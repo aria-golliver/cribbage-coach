@@ -240,6 +240,19 @@ class AppFlowTest {
     }
 
     @Test
+    fun anExplanationLeavesTheCountInViewOnASmallScreen() {
+        button("Learn to play").performClick()
+        openFromList("Play with every step explained")
+        app.onActivity {
+            it.window.setLayout(LayoutParams.MATCH_PARENT, (600 * it.resources.displayMetrics.density).toInt())
+        }
+        playUntil(hasText("Look for points"))
+        val explanation = button("Got it").fetchSemanticsNode().boundsInRoot
+        val count = compose.onNodeWithText("Count").fetchSemanticsNode().boundsInRoot
+        assertTrue("The count at $count is behind the explanation", count.top > explanation.bottom)
+    }
+
+    @Test
     fun aGameThatIsGivenUpLeavesItsMistakesToPracticeOn() {
         button("New game").performClick()
         playUntil(hasText("Choose two for the crib"))

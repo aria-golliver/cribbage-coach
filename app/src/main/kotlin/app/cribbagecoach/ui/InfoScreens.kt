@@ -43,7 +43,8 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onClose: ()
         }
         Toggle(
             "Coach",
-            "Offers hints and comments on your moves. A game with every step explained always has them.",
+            "Offers hints and comments on your moves. The endgame level and a game with every step explained always " +
+                "have them.",
             settings.coach,
         ) {
             onChange(settings.copy(coach = it))

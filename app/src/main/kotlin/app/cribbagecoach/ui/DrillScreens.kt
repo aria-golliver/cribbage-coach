@@ -35,6 +35,7 @@ import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.ui.theme.Palette
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,9 +110,14 @@ private fun DecisionDrill(title: String, nextPosition: () -> PlayerView, onClose
     var decision by remember { mutableStateOf<Decision?>(null) }
     var right by rememberSaveable { mutableIntStateOf(0) }
     var tried by rememberSaveable { mutableIntStateOf(0) }
-    // Finding a position worth asking about means analyzing several, which is too slow for the main thread.
-    suspend fun moveOn() {
-        decision = Decision(withContext(Dispatchers.Default) { nextPosition() }, scope)
+    var search: Job? by remember { mutableStateOf(null) }
+    fun moveOn() {
+        // A second search would replace the hand that the first one has only just put up.
+        if (search?.isActive == true) return
+        search = scope.launch {
+            // Finding a position worth asking about means analyzing several, which is too slow for the main thread.
+            decision = Decision(withContext(Dispatchers.Default) { nextPosition() }, scope)
+        }
     }
     LaunchedEffect(Unit) { moveOn() }
 
@@ -128,7 +134,7 @@ private fun DecisionDrill(title: String, nextPosition: () -> PlayerView, onClose
                         if (it.isRight) right++
                     },
                     moveOn = "Next hand",
-                    onMoveOn = { scope.launch { moveOn() } },
+                    onMoveOn = ::moveOn,
                 )
             },
         ) { decision?.let { DecisionView(it) } }

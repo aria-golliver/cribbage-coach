@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -79,6 +80,8 @@ fun GameScreen(
     val table by session.table.collectAsStateWithLifecycle()
     val counting = table.scene == Scene.SHOW || (table.scene == Scene.GAME_OVER && table.game.lastCounted != null)
     val hasCoach = session.settings.coach || table.guided
+    // First, so that a move is said before what the coach makes of it.
+    Announcement(table.news.joinToString(" "))
     Box(Modifier.fillMaxSize().semantics { paneTitle = "Game" }) {
         Column(Modifier.fillMaxSize().padding(bottom = 8.dp)) {
             Header(table, onScoring, onSettings, onClose)
@@ -116,7 +119,6 @@ fun GameScreen(
         // Out of the way of the cards that it is about.
         val place = if (counting) Alignment.BottomCenter else Alignment.TopCenter
         table.note?.let { Note(it, place, session::dismissNote) }
-        Announcement(table.news.joinToString(" "))
     }
 }
 
@@ -226,12 +228,10 @@ private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, mod
             }
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
             // On a small screen this makes way for a note, which would otherwise cover the cards laid.
-            if (!isShort || table.note == null) {
-                Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                    // Two lines are set aside for the log, so that the table does not jump about.
-                    val lines = if (isShort) Modifier else Modifier.heightIn(min = 40.dp)
-                    Remarks(table, opening, isShort) { Log(table.log, lines) }
-                }
+            val room = if (isShort && table.note != null) Modifier.height(0.dp) else Modifier
+            Box(room.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                // Two lines are set aside for the log, so that the table does not jump about.
+                Remarks(table, opening, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
             }
         }
     }

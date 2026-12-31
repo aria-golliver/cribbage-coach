@@ -70,5 +70,6 @@ fun Remarks(table: TableState, opening: Remark?, isShort: Boolean, log: @Composa
         }
         if (isOpen) PaperText(said.text)
     }
-    Announcement(current?.run { if (isOpen) "$title. $text" else title }.orEmpty())
+    Announcement(current?.title.orEmpty())
+    Announcement(current?.text?.takeIf { isOpen }.orEmpty())
 }

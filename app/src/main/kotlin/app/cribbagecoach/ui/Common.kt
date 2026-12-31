@@ -3,7 +3,6 @@ package app.cribbagecoach.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
@@ -25,10 +23,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -70,13 +74,20 @@ fun inCards(n: Int): String = if (n == 1) "1 card" else "$n cards"
 fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
 
 /**
- * Has a screen reader say each new [text] once. It stands apart from what is on the screen, because a part of the
- * screen that is [announced] is read out again whenever anything in it moves. Put it after everything else in a box:
- * a screen reader knows nothing of what is covered.
+ * Has a screen reader say each new [text] once, after what it is still saying. Android now advises to have a part of
+ * the screen [announced] instead, but that is read out again whenever anything in it moves, and its words are dropped
+ * if newer ones come before their turn, as they do when the computer answers a move.
  */
 @Composable
 fun Announcement(text: String) {
-    Box(Modifier.size(1.dp).announced().semantics { contentDescription = text })
+    val view = LocalView.current
+    // Kept while another page is open, or the same would be said again on the way back.
+    var said by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(text) {
+        @Suppress("DEPRECATION")
+        if (text.isNotEmpty() && text != said) view.announceForAccessibility(text)
+        said = text
+    }
 }
 
 /** Text on the table that may name cards. */

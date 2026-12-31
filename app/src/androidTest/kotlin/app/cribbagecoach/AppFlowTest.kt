@@ -397,6 +397,13 @@ class AppFlowTest {
     }
 
     @Test
+    fun aDoubleTapOpensOnlyOnePage() {
+        // The second tap comes when the list is already up, with a lesson in the same place.
+        button("Learn to play").performTouchInput { doubleClick() }
+        compose.onNodeWithText("Learn and practice").assertExists()
+    }
+
+    @Test
     fun settingsAndTheScoringChartOpenAndClose() {
         // Two taps that both arrive before the page is up still open it only once.
         val open = checkNotNull(button("Settings").fetchSemanticsNode().config[SemanticsActions.OnClick].action)

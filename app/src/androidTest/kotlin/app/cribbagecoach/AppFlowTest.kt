@@ -7,8 +7,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -356,10 +358,11 @@ class AppFlowTest {
             waitFor(hasText("Next"))
             // The question will not be asked again, so what the coach says about the answer has to survive this.
             if (i == 1) app.recreate()
-            goOn("Next")
+            // A double tap does no more than one, so it does not skip how it went.
+            goOn("Next") { doubleClick() }
         }
         compose.onNodeWithText("of 5 right", substring = true).assertExists()
-        button("Done").performClick()
+        goOn("Done")
         compose.onNodeWithText("Done for today", substring = true).performClick()
         button("Next").assertDoesNotExist()
         compose.onNodeWithText("of 5 right", substring = true).assertExists()
@@ -371,7 +374,7 @@ class AppFlowTest {
         openFromList("Count hands")
         compose.onNodeWithContentDescription("0 points").performScrollTo().performClick()
         app.recreate()
-        button("Next hand").performClick()
+        goOn("Next hand")
         compose.onNodeWithContentDescription("0 points").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
 
@@ -446,9 +449,9 @@ class AppFlowTest {
     }
 
     /** Goes on from the coach's comment, which stays up for a moment whatever the player does. */
-    private fun goOn(label: String) {
+    private fun goOn(label: String, tap: TouchInjectionScope.() -> Unit = { click() }) {
         waitFor(hasText(label) and hasClickAction() and isEnabled())
-        button(label).performClick()
+        button(label).performTouchInput(tap)
     }
 
     private fun layCards(n: Int) {

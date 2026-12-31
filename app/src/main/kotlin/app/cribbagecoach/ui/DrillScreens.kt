@@ -59,11 +59,10 @@ fun CountDrillScreen(onClose: () -> Unit) {
         onClose = onClose,
         button = {
             if (guess != null) {
-                val moveOn = {
+                GoOnButton("Next hand") {
                     drill = drills.nextCount()
                     guess = null
                 }
-                MainButton("Next hand", moveOn, Modifier.fillMaxWidth())
             }
         },
     ) {
@@ -160,22 +159,27 @@ private fun DecisionButton(
     moveOn: String,
     onMoveOn: () -> Unit,
 ) {
-    val full = Modifier.fillMaxWidth()
     if (decision?.feedback != null) {
-        var canMoveOn by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            delay(SECOND_TAP)
-            canMoveOn = true
-        }
-        MainButton(moveOn, onMoveOn, full, enabled = canMoveOn)
+        GoOnButton(moveOn, onMoveOn)
     } else {
         MainButton(
             decision?.action.orEmpty(),
             onClick = { decision?.decide(onAnswer) },
-            full,
+            Modifier.fillMaxWidth(),
             enabled = decision?.canDecide == true,
         )
     }
+}
+
+/** Comes up where the player has just tapped, so it waits a moment in case that was a double tap. */
+@Composable
+private fun GoOnButton(label: String, onClick: () -> Unit) {
+    var isReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SECOND_TAP)
+        isReady = true
+    }
+    MainButton(label, onClick, Modifier.fillMaxWidth(), enabled = isReady)
 }
 
 @Composable
@@ -236,7 +240,7 @@ private fun RoundScreen(
             onClose = onClose,
             button = {
                 if (question == null) {
-                    MainButton("Done", onClose, Modifier.fillMaxWidth())
+                    GoOnButton("Done", onClose)
                 } else {
                     DecisionButton(
                         decision,

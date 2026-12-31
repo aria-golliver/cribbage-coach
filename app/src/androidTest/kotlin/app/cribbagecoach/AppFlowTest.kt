@@ -2,6 +2,7 @@ package app.cribbagecoach
 
 import android.content.Context
 import android.view.WindowManager.LayoutParams
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -42,11 +43,15 @@ import app.cribbagecoach.lessons.ReadStep
 import app.cribbagecoach.lessons.Track
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
+import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.cardsOf
 import app.cribbagecoach.session.SavedGame
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -252,6 +257,36 @@ class AppFlowTest {
         waitFor(hasText(" won, ", substring = true))
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasText("A close finish") and hasContentDescription("Finished")).assertExists()
+    }
+
+    /** The computer goes on before a screen reader is done with the comment on a toss. */
+    @Test
+    fun aScreenReaderIsToldEachThingThatHappensOnce() {
+        close()
+        Store(preferences, context.filesDir).game = SavedGame(GameEngine().newGame(Seat.YOU, FullDeck))
+        open()
+        button("Continue your game").performClick()
+        waitFor(hasText("Choose two for the crib"))
+        val said = CopyOnWriteArrayList<String>()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.setOnAccessibilityEventListener {
+            @Suppress("DEPRECATION")
+            if (it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT) said += it.text.joinToString()
+        }
+        for (c in DiscardAnalyzer.analyze(yourHand(), isDealer = true).first().toss) card(c).performClick()
+        pressMain()
+        waitFor(hasText("Choose a card to play"))
+        // On the way back from another page, nothing has happened at the table.
+        compose.onNodeWithContentDescription("Scoring chart").performClick()
+        compose.onNodeWithText("During the play").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor(hasText("Choose a card to play"))
+        automation.setOnAccessibilityEventListener(null)
+
+        val lead = said.lastOrNull().orEmpty()
+        assertTrue("The computer's card is not in $said", lead.startsWith("The computer plays "))
+        val starter = "The starter is ${FullDeck[12]}."
+        assertEquals(listOf("Good toss", "The computer tosses two cards.", starter, lead), said)
     }
 
     /** All that Android keeps when it closes an app in the background is which page was open and how far down it was. */

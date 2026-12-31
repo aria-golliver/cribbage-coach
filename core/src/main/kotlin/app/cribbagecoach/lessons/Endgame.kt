@@ -47,7 +47,8 @@ private val bestChance = LastHand(
     best = setOfCards("7C 8D"),
     tempting = setOfCards("8D KS"),
     takeaway = "You needed 14 points. 5-5-jack-king gets there if the starter is a 5 or a ten-card. It wins only " +
-        "about 4 games in 10, but nothing else comes close. When you are behind, take the best chance there is.",
+        "about 4 games in 10, but nothing else comes close. The 7 and 8 help the computer's crib, but that is " +
+        "counted last. When you are behind, take the best chance there is.",
 )
 
 private val playFirst = LastHand(
@@ -61,9 +62,9 @@ private val playFirst = LastHand(
     starter = Card.parse("3S"),
     best = setOfCards("6D 6H"),
     tempting = setOfCards("AS 6D"),
-    takeaway = "The computer needed only 2, which it can easily peg before anyone counts. So the 12 points in " +
-        "4-4-5-6 usually come too late. Keep cards for the play instead: if you lead a 4 and a ten-card follows, " +
-        "the ace makes 15.",
+    takeaway = "You needed 3 points, and the computer only 2. It can easily peg those before anyone counts, so the " +
+        "12 points in 4-4-5-6 usually come too late. Keep cards for the play instead. If you lead a 4 and a " +
+        "ten-card follows, the ace makes 15 for 2. The third point can come from a go or the last card.",
 )
 
 private val countSecond = LastHand(

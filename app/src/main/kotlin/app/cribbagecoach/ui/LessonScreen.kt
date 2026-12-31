@@ -206,7 +206,6 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
     var missed by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
     var isGivenAway by rememberSaveable { mutableStateOf(false) }
     val isSolved = found.size == step.answers.size
-    val answer = step.answers.indexOf(selected.toSet())
 
     CardRow(
         step.cards,
@@ -233,6 +232,7 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
                 MainButton(
                     "Check",
                     onClick = {
+                        val answer = step.answers.indexOf(selected.toSet())
                         if (answer >= 0 && answer !in found) {
                             found = found + answer
                             selected = emptyList()

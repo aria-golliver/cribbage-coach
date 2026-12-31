@@ -3,12 +3,20 @@ package app.cribbagecoach.ui
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import app.cribbagecoach.session.SECOND_TAP
+import kotlinx.coroutines.delay
 
 /** As far as a finger strays between two taps. The middles of two cards are much further apart. */
 private val SAME_PLACE = 24.dp
@@ -23,6 +31,17 @@ class DoubleTaps {
 }
 
 val LocalDoubleTaps = staticCompositionLocalOf { DoubleTaps() }
+
+/** False at first, for buttons that come up where the player has just tapped, in case they tap again. */
+@Composable
+fun isReadyForTaps(): Boolean {
+    var isReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SECOND_TAP)
+        isReady = true
+    }
+    return isReady
+}
 
 /**
  * Drops the second half of a double tap, unless [taps] says that it is meant. The first half has often brought up

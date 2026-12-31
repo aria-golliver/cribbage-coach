@@ -36,11 +36,9 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.cardsOf
-import app.cribbagecoach.session.SECOND_TAP
 import app.cribbagecoach.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -171,15 +169,9 @@ private fun DecisionButton(
     }
 }
 
-/** Comes up where the player has just tapped, so it waits a moment in case they tap again. */
 @Composable
 private fun GoOnButton(label: String, onClick: () -> Unit) {
-    var isReady by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(SECOND_TAP)
-        isReady = true
-    }
-    MainButton(label, onClick, Modifier.fillMaxWidth(), enabled = isReady)
+    MainButton(label, onClick, Modifier.fillMaxWidth(), enabled = isReadyForTaps())
 }
 
 @Composable

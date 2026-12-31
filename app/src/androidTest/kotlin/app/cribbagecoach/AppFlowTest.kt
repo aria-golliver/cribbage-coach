@@ -346,7 +346,7 @@ class AppFlowTest {
 
         compose.onNodeWithContentDescription("Back").performClick()
         button("New game").performClick()
-        button("Start new game").performClick()
+        goOn("Start new game")
         compose.onNodeWithContentDescription("Back").performClick()
         button("Learn and practice").performClick()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Your own mistakes"))
@@ -488,6 +488,7 @@ class AppFlowTest {
         button("New game").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         button("New game").performClick()
+        waitFor(hasText("Keep playing") and isEnabled())
         val answer = button("Keep playing").fetchSemanticsNode()
         val place = answer.positionOnScreen + answer.size.toSize().center
         tapScreen(place)
@@ -495,6 +496,20 @@ class AppFlowTest {
         compose.waitUntil(TIMEOUT) { isOnTop() }
         tapScreen(place)
         compose.onNodeWithText("Start a new game?").assertDoesNotExist()
+        button("Continue your game").assertExists()
+    }
+
+    /** The answers can lie right on the button that brings the question up. */
+    @Test
+    fun aDoubleTapDoesNotAnswerTheQuestionItBringsUp() {
+        button("New game").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        button("New game").performClick()
+        button("Start new game").performClick()
+        button("Keep playing").performClick()
+        compose.onNodeWithText("Start a new game?").assertExists()
+
+        goOn("Keep playing")
         button("Continue your game").assertExists()
     }
 

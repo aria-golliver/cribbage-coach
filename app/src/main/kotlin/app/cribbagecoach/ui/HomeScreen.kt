@@ -115,12 +115,13 @@ fun HomeScreen(
 fun ReplaceGameDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val doubleTaps = LocalDoubleTaps.current
     DisposableEffect(doubleTaps) { onDispose { doubleTaps.dialogClosed = SystemClock.uptimeMillis() } }
+    val isReady = isReadyForTaps()
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (isReady) onDismiss() },
         title = { Text("Start a new game?") },
         text = { Text("The game you have in progress will be lost.") },
-        confirmButton = { TextButton(onConfirm) { Text("Start new game") } },
-        dismissButton = { TextButton(onDismiss) { Text("Keep playing") } },
+        confirmButton = { TextButton(onConfirm, enabled = isReady) { Text("Start new game") } },
+        dismissButton = { TextButton(onDismiss, enabled = isReady) { Text("Keep playing") } },
     )
 }
 

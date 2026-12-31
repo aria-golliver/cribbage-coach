@@ -237,7 +237,7 @@ class PlayClaimsTest {
         spoken.claim("Many cards on ($CARD) could win the game for") { (named) ->
             winners(cardsIn(named).single()).size > 4
         }
-        spoken.claim("(?:Only a|A)(ny? [^.]*| [^.]*) on ($CARD) could win the game for") { (ranks, named) ->
+        spoken.claim("(?:Only a|A)(ny? [^.]*| [^.]*) on ($CARD) (?:could|would) win the") { (ranks, named) ->
             winners(cardsIn(named).single()) == ranksIn(ranks)
         }
         spoken.claim("could win the game for the computer, and nothing on ($CARD) could") { (named) ->

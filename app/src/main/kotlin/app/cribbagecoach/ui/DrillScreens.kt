@@ -171,7 +171,7 @@ private fun DecisionButton(
     }
 }
 
-/** Comes up where the player has just tapped, so it waits a moment in case that was a double tap. */
+/** Comes up where the player has just tapped, so it waits a moment in case they tap again. */
 @Composable
 private fun GoOnButton(label: String, onClick: () -> Unit) {
     var isReady by remember { mutableStateOf(false) }

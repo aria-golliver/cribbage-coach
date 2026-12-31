@@ -12,7 +12,7 @@ fun List<Card>.afterTap(card: Card): List<Card> = if (card in this) this - card 
 fun layLabel(card: Card, count: Int): String = "Play $card to make ${count + card.rank.value}"
 
 /**
- * How long a button does nothing when it takes the place of one that was just pressed. Without this pause, a double tap
- * would skip what the first tap has brought up, or answer a question before it can be read.
+ * How long a button does nothing when it takes the place of one that was just pressed. What the first tap brings up can
+ * take a moment to work out. Without this pause, a second tap that comes just then would skip it unread.
  */
 val SECOND_TAP = 400.milliseconds

@@ -198,7 +198,13 @@ private fun Screen(
                         // A page of its own, so that the lesson starts over the next time.
                         replace(Route.LESSON_DONE + id)
                     }
-                    LessonScreen(lesson, onFinished = finish, onClose = back)
+                    LessonScreen(
+                        lesson,
+                        start = model.stepsReached[id]?.takeIf { it in lesson.steps.indices } ?: 0,
+                        onStep = { model.reachStep(id, it) },
+                        onFinished = finish,
+                        onClose = back,
+                    )
                 }
                 Route.LESSON_DONE -> Lessons.byId(id)?.let { lesson ->
                     val next = Lessons.all.getOrNull(Lessons.all.indexOf(lesson) + 1)

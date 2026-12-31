@@ -11,6 +11,8 @@ import app.cribbagecoach.session.SavedGame
 import app.cribbagecoach.session.Settings
 import java.io.File
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -34,6 +36,12 @@ class Store(private val preferences: SharedPreferences, private val folder: File
     var finishedLessons: Set<String>
         get() = preferences.getStringSet("lessons", null).orEmpty().toSet()
         set(value) = preferences.edit { putStringSet("lessons", value) }
+
+    /** The furthest step the player has seen of each lesson that is not finished, by the lesson's id. */
+    var stepsReached: Map<String, Int>
+        get() = decode(preferences.getString("steps", null), stepsSerializer).orEmpty()
+        set(value) = preferences.edit { putString("steps", json.encodeToString(stepsSerializer, value)) }
+    private val stepsSerializer = MapSerializer(String.serializer(), Int.serializer())
 
     var practice: Practice
         get() = read(File(folder, "practice.json"), Practice.serializer()) ?: Practice()

@@ -43,11 +43,18 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.ui.theme.Palette
 
+/** A lesson from its step number [start]. [onStep] is told which step the player goes on to. */
 @Composable
-fun LessonScreen(lesson: Lesson, onFinished: () -> Unit, onClose: () -> Unit) {
-    var index by rememberSaveable { mutableIntStateOf(0) }
+fun LessonScreen(
+    lesson: Lesson,
+    start: Int,
+    onStep: (Int) -> Unit,
+    onFinished: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var index by rememberSaveable { mutableIntStateOf(start) }
     /** Steps before this one have been done, so going back does not mean doing them again. */
-    var reached by rememberSaveable { mutableIntStateOf(0) }
+    var reached by rememberSaveable { mutableIntStateOf(start) }
     val step = lesson.steps[index]
 
     Column(Modifier.fillMaxSize()) {
@@ -80,7 +87,12 @@ fun LessonScreen(lesson: Lesson, onFinished: () -> Unit, onClose: () -> Unit) {
                 if (isLast) "Finish" else "Next",
                 onClick = {
                     reached = maxOf(reached, here + 1)
-                    if (isLast) onFinished() else index = here + 1
+                    if (isLast) {
+                        onFinished()
+                    } else {
+                        index = here + 1
+                        onStep(here + 1)
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 enabled = step is ReadStep || reached > here,

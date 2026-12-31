@@ -90,6 +90,12 @@ class AppFlowTest {
         openFromList(lesson.title)
         compose.onNodeWithText(lesson.steps[1].title).assertExists()
 
+        close()
+        open()
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        compose.onNodeWithText(lesson.steps[1].title).assertExists()
+
         button("Back").tapTwice()
         finish(lesson)
         button("Back to all lessons").performClick()

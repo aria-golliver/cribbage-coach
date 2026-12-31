@@ -45,6 +45,10 @@ class AppViewModel(private val store: Store) : ViewModel() {
     var finishedLessons by mutableStateOf(store.finishedLessons)
         private set
 
+    /** The furthest step the player has seen of each lesson that is not finished, by the lesson's id. */
+    var stepsReached by mutableStateOf(store.stepsReached)
+        private set
+
     /** Someone is new until they have started a game, whatever lessons they have done. */
     val isNewPlayer: Boolean get() = !hasGame && pastGames.isEmpty()
 
@@ -86,6 +90,16 @@ class AppViewModel(private val store: Store) : ViewModel() {
     fun finishLesson(id: String) {
         finishedLessons = finishedLessons + id
         store.finishedLessons = finishedLessons
+        update(stepsReached - id)
+    }
+
+    fun reachStep(id: String, step: Int) {
+        if (step > (stepsReached[id] ?: 0)) update(stepsReached + (id to step))
+    }
+
+    private fun update(stepsReached: Map<String, Int>) {
+        this.stepsReached = stepsReached
+        store.stepsReached = stepsReached
     }
 
     /** The app can stay open for days, so this is for each time the player comes back to it. */

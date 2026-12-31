@@ -5,26 +5,38 @@ import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.DiscardDrill
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.cardsOf
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.job
-import kotlinx.coroutines.runBlocking
-import org.junit.Test
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Test
 
 class DecisionTest {
 
     @Test
     fun `when the coach breaks down, the app hears of it`() = runBlocking {
         val failures = mutableListOf<String?>()
-        val scope = CoroutineScope(Job() + CoroutineExceptionHandler { _, failure -> failures += failure.message })
-        // The coach expects six cards.
+        val main = BusyThread()
+        val scope =
+            CoroutineScope(Job() + main + CoroutineExceptionHandler { _, failure -> failures += failure.message })
+        // The coach expects six cards. It breaks down before the app has finished setting up the page.
         Decision(toss("2S 3H 5D 10C KH"), scope)
+        withTimeout(10.seconds) { while (scope.isActive) delay(1.milliseconds) }
+        main.catchUp()
         scope.coroutineContext.job.join()
         assertEquals(listOf<String?>("Expected six cards, not 5"), failures)
     }
@@ -72,4 +84,15 @@ class DecisionTest {
         val saved = with(saver) { SaverScope { true }.save(this@savedAndRestored) }
         assertNotNull(saver.restore(assertNotNull(saved)))
     }
+}
+
+/** Leaves everything until it has time, like the app's main thread while it draws a page. */
+private class BusyThread : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        waiting += block
+    }
+
+    fun catchUp() = generateSequence(waiting::poll).forEach(Runnable::run)
 }

@@ -247,6 +247,7 @@ private fun Count(step: CountStep, onSolved: () -> Unit) {
     when (val said = guess) {
         null -> {
             CardRow(step.hand, starter = step.starter)
+            TableText("How many points in all, with the starter?")
             ScorePad({
                 guess = it
                 onSolved()

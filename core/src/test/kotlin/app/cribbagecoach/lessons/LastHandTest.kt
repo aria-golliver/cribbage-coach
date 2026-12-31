@@ -82,10 +82,19 @@ class LastHandTest {
     /** When these hands were played out, a 6 won at least 11 games in 100 more than any other card. */
     @Test
     fun `after a poor toss the coach still knows the best lead`() {
-        for (toss in listOf("AS 4C", "4C 4D", "AS 5S")) {
-            val lead = playFrom(playFirst.start, setOfCards(toss), HintFollower.play).first { it.phase == Phase.PLAY }
-            assertEquals(Rank.SIX, HintFollower.play(lead.viewFor(Seat.YOU)).rank, toss)
-        }
+        for (toss in listOf("AS 4C", "4C 4D", "AS 5S")) assertEquals(Rank.SIX, leadAfter(setOfCards(toss)), toss)
+    }
+
+    @Test
+    fun `after the best toss the coach leads what the lesson says`() {
+        assertTrue("Lead a 4:" in playFirst.takeaway)
+        assertEquals(Rank.FOUR, leadAfter(playFirst.best))
+    }
+
+    /** What the coach suggests to lead with in the third hand. */
+    private fun leadAfter(toss: Set<Card>): Rank {
+        val table = playFrom(playFirst.start, toss, HintFollower.play).first { it.phase == Phase.PLAY }
+        return HintFollower.play(table.viewFor(Seat.YOU)).rank
     }
 
     @Test

@@ -191,6 +191,8 @@ class AppFlowTest {
         button("Practice your mistakes").performClick()
         waitFor(hasText("This is from one of your games", substring = true))
         answer()
+        waitFor(hasText("Next"))
+        app.recreate()
         goOn("Next")
         button("Next").assertDoesNotExist()
     }
@@ -221,6 +223,9 @@ class AppFlowTest {
         for (i in 1..5) {
             waitFor(hasText("$i of 5"))
             answer()
+            waitFor(hasText("Next"))
+            // The question will not be asked again, so what the coach says about the answer has to survive this.
+            if (i == 1) app.recreate()
             goOn("Next")
         }
         compose.onNodeWithText("of 5 right", substring = true).assertExists()
@@ -235,6 +240,7 @@ class AppFlowTest {
         button("Learn to play").performClick()
         openFromList("Count hands")
         compose.onNodeWithContentDescription("0 points").performScrollTo().performClick()
+        app.recreate()
         button("Next hand").performClick()
         compose.onNodeWithContentDescription("0 points").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
@@ -243,6 +249,9 @@ class AppFlowTest {
         waitFor(isSelectable())
         answer()
         waitFor(hasText("On average"))
+        app.recreate()
+        waitFor(hasText("On average"))
+        compose.onNodeWithText("of 1 right", substring = true).assertExists()
         goOn("Next hand")
         waitFor(hasText("Toss these two"))
         compose.onNodeWithContentDescription("Back").performClick()

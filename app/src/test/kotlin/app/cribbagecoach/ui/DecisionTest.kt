@@ -1,6 +1,9 @@
 package app.cribbagecoach.ui
 
+import androidx.compose.runtime.saveable.SaverScope
+import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.DiscardDrill
+import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.cardsOf
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -9,6 +12,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DecisionTest {
 
@@ -17,8 +24,40 @@ class DecisionTest {
         val failures = mutableListOf<String?>()
         val scope = CoroutineScope(Job() + CoroutineExceptionHandler { _, failure -> failures += failure.message })
         // The coach expects six cards.
-        Decision(DiscardDrill(cardsOf("2S 3H 5D 10C KH"), isDealer = true).view, scope)
+        Decision(toss("2S 3H 5D 10C KH"), scope)
         scope.coroutineContext.job.join()
         assertEquals(listOf<String?>("Expected six cards, not 5"), failures)
+    }
+
+    @Test
+    fun `an answer and the comment on it survive being saved`() {
+        val answered = runBlocking { select("5D 2S", this).apply { decide {} } }
+        assertEquals(Verdict.COSTLY, answered.feedback?.verdict)
+
+        val restored = answered.savedAndRestored()
+        assertEquals(answered.view, restored.view)
+        assertEquals(answered.feedback, restored.feedback)
+        restored.tap(restored.view.hand.last())
+        assertEquals(cardsOf("5D 2S"), restored.selected)
+        assertFalse(restored.canDecide)
+    }
+
+    @Test
+    fun `a choice that has not been made yet survives being saved`() {
+        val restored = runBlocking { select("5D 2S", this) }.savedAndRestored()
+        assertEquals(cardsOf("5D 2S"), restored.selected)
+        assertNull(restored.feedback)
+        assertTrue(restored.canDecide)
+    }
+
+    private fun toss(hand: String): PlayerView = DiscardDrill(cardsOf(hand), isDealer = true).view
+
+    private fun select(cards: String, scope: CoroutineScope) =
+        Decision(toss("2S 3H 5D 10C KH KS"), scope).apply { cardsOf(cards).forEach(::tap) }
+
+    private fun Decision.savedAndRestored(): Decision = runBlocking {
+        val saver = Decision.saver(this)
+        val saved = with(saver) { SaverScope { true }.save(this@savedAndRestored) }
+        assertNotNull(saver.restore(assertNotNull(saved)))
     }
 }

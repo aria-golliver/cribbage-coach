@@ -155,10 +155,6 @@ class AppViewModel(private val store: Store) : ViewModel() {
     /** Today's five, or null while they have not been put together. */
     val five: Round? get() = practice.fiveOn(today)
 
-    val ownMistakes: Round get() = practice.ownMistakes(today)
-
-    fun roundOf(questions: List<Question>) = Round(today, questions)
-
     /** Puts today's five together if that has not been done. Finding new positions takes a moment. */
     suspend fun startFive() {
         val five = withContext(Dispatchers.Default) { practice.startFive(today, Drills()).five }
@@ -169,7 +165,11 @@ class AppViewModel(private val store: Store) : ViewModel() {
     fun answerInFive(question: Question, feedback: Feedback) =
         update(practice.answeredInFive(question, feedback, today))
 
-    fun answer(question: Question, feedback: Feedback) = update(practice.answered(question, feedback, today))
+    fun startOwnMistakes() = update(practice.startOwn(today))
+
+    fun startMistakesOf(game: GameRecord) = update(practice.startOwn(today, game.mistakes))
+
+    fun answerInOwn(question: Question, feedback: Feedback) = update(practice.answeredInOwn(question, feedback, today))
 
     private fun learnFrom(choices: List<Choice>) = update(practice.afterGame(choices, today))
 

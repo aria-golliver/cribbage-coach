@@ -9,6 +9,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -26,20 +28,28 @@ import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.json.Json
 
 /** A position to decide, and what the coach makes of the answer. It thinks while the player does. */
 @Stable
-class Decision(val view: PlayerView, private val scope: CoroutineScope) {
+class Decision(
+    val view: PlayerView,
+    private val scope: CoroutineScope,
+    selected: List<Card> = emptyList(),
+    feedback: Feedback? = null,
+) {
     private val study = scope.workOut(Dispatchers.Default) { Coach.study(view) }
     val isDiscard = view.starter == null
 
-    private var isDecided by mutableStateOf(false)
+    private var isDecided by mutableStateOf(feedback != null)
 
-    var selected by mutableStateOf(emptyList<Card>())
+    var selected by mutableStateOf(selected)
         private set
 
     /** Null until the player has decided. */
-    var feedback: Feedback? by mutableStateOf(null)
+    var feedback: Feedback? by mutableStateOf(feedback)
         private set
 
     val canDecide: Boolean get() = !isDecided && selected.size == if (isDiscard) 2 else 1
@@ -80,6 +90,31 @@ class Decision(val view: PlayerView, private val scope: CoroutineScope) {
         card in selected -> CardMark.SELECTED
         !isDiscard && card !in view.playable -> CardMark.FADED
         else -> CardMark.NONE
+    }
+
+    companion object {
+        /** Keeps a decision, the answer and the comment on it while Android sets the screen up again. */
+        fun saver(scope: CoroutineScope): Saver<Decision?, Any> = listSaver(
+            save = { decision ->
+                if (decision == null) emptyList()
+                else listOf(
+                    Json.encodeToString(PlayerView.serializer(), decision.view),
+                    Json.encodeToString(cards, decision.selected),
+                    Json.encodeToString(comment, decision.feedback),
+                )
+            },
+            restore = { (view, selected, feedback) ->
+                Decision(
+                    Json.decodeFromString(PlayerView.serializer(), view),
+                    scope,
+                    Json.decodeFromString(cards, selected),
+                    Json.decodeFromString(comment, feedback),
+                )
+            },
+        )
+
+        private val cards = ListSerializer(Card.serializer())
+        private val comment = Feedback.serializer().nullable
     }
 }
 

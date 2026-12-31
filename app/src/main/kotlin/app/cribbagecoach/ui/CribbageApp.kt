@@ -50,7 +50,6 @@ private object Route {
     const val LESSON_DONE = "lesson-done/"
     const val LAST_HAND = "hand/"
     const val REVIEW = "review/"
-    const val GAME_MISTAKES = "mistakes/"
 }
 
 @Composable
@@ -146,7 +145,10 @@ private fun Screen(
             },
             onEndgame = { open(Route.ENDGAME) },
             onFive = { open(Route.FIVE) },
-            onMistakes = { open(Route.MISTAKES) },
+            onMistakes = {
+                model.startOwnMistakes()
+                open(Route.MISTAKES)
+            },
             onCountDrill = { open(Route.COUNT_DRILL) },
             onDiscardDrill = { open(Route.DISCARD_DRILL) },
             onPlayDrill = { open(Route.PLAY_DRILL) },
@@ -180,7 +182,7 @@ private fun Screen(
             }
         }
         Route.FIVE -> TodaysFiveScreen(model.five, model::startFive, model::answerInFive, onClose = back)
-        Route.MISTAKES -> MistakesScreen(model.ownMistakes, model::answer, onClose = back)
+        Route.MISTAKES -> MistakesScreen(model.practice.own, model::answerInOwn, onClose = back)
         Route.COUNT_DRILL -> CountDrillScreen(onClose = back)
         Route.DISCARD_DRILL -> DiscardDrillScreen(onClose = back)
         Route.PLAY_DRILL -> PlayDrillScreen(onClose = back)
@@ -207,28 +209,23 @@ private fun Screen(
                 Route.LAST_HAND -> Endgame.hands.find { it.id == id }?.let { hand ->
                     LastHandRoute(hand, model, open, back, replace)
                 }
-                Route.REVIEW -> PastGame(id, model, HOW_IT_WENT, back) {
-                    ReviewScreen(it, onPractice = { open(Route.GAME_MISTAKES + id) }, onClose = back)
-                }
-                Route.GAME_MISTAKES -> PastGame(id, model, OWN_MISTAKES, back) {
-                    MistakesScreen(model.roundOf(it.mistakes), model::answer, onClose = back)
+                Route.REVIEW -> PastGame(id, model, back) { game ->
+                    val practice = {
+                        model.startMistakesOf(game)
+                        open(Route.MISTAKES)
+                    }
+                    ReviewScreen(game, onPractice = practice, onClose = back)
                 }
             }
         }
     }
 }
 
-/** Shows something about a past game once it has been read. Until then, there is only the [title]. */
+/** Shows how a past game went once it has been read. Until then, there is only the title. */
 @Composable
-private fun PastGame(
-    id: String,
-    model: AppViewModel,
-    title: String,
-    onClose: () -> Unit,
-    content: @Composable (GameRecord) -> Unit,
-) {
+private fun PastGame(id: String, model: AppViewModel, onClose: () -> Unit, content: @Composable (GameRecord) -> Unit) {
     val game by produceState<GameRecord?>(null) { value = model.readPastGame(id.toLong()) }
-    game?.let { content(it) } ?: TopBar(title, onClose)
+    game?.let { content(it) } ?: TopBar(HOW_IT_WENT, onClose)
 }
 
 @Composable

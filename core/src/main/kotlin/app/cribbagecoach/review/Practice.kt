@@ -39,6 +39,8 @@ data class Practice(
     val mistakes: List<Mistake> = emptyList(),
     /** The five that were started last. If that was yesterday, they can still be finished. */
     val five: Round? = null,
+    /** The round of the player's own mistakes that was started last. */
+    val own: Round? = null,
 ) {
     /** Today's five, or null if they have not been started. */
     fun fiveOn(today: Long): Round? = five?.takeIf { it.day == today }
@@ -54,11 +56,14 @@ data class Practice(
         return copy(five = Round(today, own + new.map { Question(it) }))
     }
 
-    /** All of the player's own mistakes, those that are due first. This round is for the caller to keep track of. */
-    fun ownMistakes(today: Long): Round {
+    /** Starts a round of all of the player's own mistakes, those that are due first. */
+    fun startOwn(today: Long): Practice {
         val (due, resting) = mistakes.partition { it.dueOn <= today }
-        return Round(today, (due + resting.sortedBy { it.dueOn }).map { it.question })
+        return startOwn(today, (due + resting.sortedBy { it.dueOn }).map { it.question })
     }
+
+    /** Starts a round of some of the player's own mistakes. */
+    fun startOwn(today: Long, questions: List<Question>): Practice = copy(own = Round(today, questions))
 
     /** Takes in the costly choices of a game, even those that were taken back. */
     fun afterGame(choices: List<Choice>, today: Long): Practice =
@@ -66,14 +71,18 @@ data class Practice(
             practice.gotWrong(Question(choice.view, isFromGame = true), choice.feedback.cost, today)
         }
 
-    /** Takes the answer to one of [ownMistakes]. */
-    fun answered(question: Question, feedback: Feedback, today: Long): Practice =
-        if (feedback.isRight) gotRight(question, today) else gotWrong(question, feedback.cost, today)
-
     /** Takes the answer to the question that is up in the [five]. Any other has been answered already. */
     fun answeredInFive(question: Question, feedback: Feedback, today: Long): Practice =
         if (question != five?.next) this
         else answered(question, feedback, today).copy(five = five.answered(question, feedback))
+
+    /** The same for the round of the player's [own] mistakes. */
+    fun answeredInOwn(question: Question, feedback: Feedback, today: Long): Practice =
+        if (question != own?.next) this
+        else answered(question, feedback, today).copy(own = own.answered(question, feedback))
+
+    internal fun answered(question: Question, feedback: Feedback, today: Long): Practice =
+        if (feedback.isRight) gotRight(question, today) else gotWrong(question, feedback.cost, today)
 
     /** The player has only just been told what was better, so it does not come up again today. */
     private fun gotWrong(question: Question, cost: Double, today: Long): Practice {

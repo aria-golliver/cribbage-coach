@@ -153,17 +153,18 @@ class PracticeTest {
 
     @Test
     fun `tapping twice does not answer the next question as well`() {
-        val start = afterMistakes(1, 2).startFive(MONDAY + 1, drills)
+        val start = afterMistakes(1, 2).startFive(MONDAY + 1, drills).startOwn(MONDAY + 1)
         for (answer in listOf(right, wrong)) {
             val once = start.answeredInFive(start.next, answer, MONDAY + 1)
             assertEquals(1, once.five?.done)
             assertEquals(once, once.answeredInFive(start.next, right, MONDAY + 1))
             assertEquals(once, once.answeredInFive(start.next, wrong, MONDAY + 1))
-        }
 
-        val own = start.ownMistakes(MONDAY + 1)
-        val first = assertNotNull(own.next)
-        assertEquals(1, own.answered(first, right).answered(first, right).done)
+            val own = start.answeredInOwn(start.nextOwn, answer, MONDAY + 1)
+            assertEquals(1, own.own?.done)
+            assertEquals(own, own.answeredInOwn(start.nextOwn, right, MONDAY + 1))
+            assertEquals(own, own.answeredInOwn(start.nextOwn, wrong, MONDAY + 1))
+        }
     }
 
     @Test
@@ -181,11 +182,11 @@ class PracticeTest {
     @Test
     fun `own mistakes can be practiced whether or not they are due`() {
         val practice = afterMistakes(1, 2, 3, 4).answer(1, right, MONDAY + 1).answer(3, wrong, MONDAY + 1)
-        fun orderOn(day: Long) = practice.ownMistakes(day).questions.map { it.view }
+        fun orderOn(day: Long) = practice.startOwn(day).own?.questions?.map { it.view }
         assertEquals(listOf(2, 4, 3, 1).map(::position), orderOn(MONDAY + 1))
         assertEquals(listOf(2, 3, 4, 1).map(::position), orderOn(MONDAY + 2))
         assertEquals(listOf(1, 2, 3, 4).map(::position), orderOn(MONDAY + 4))
-        assertNull(Practice().ownMistakes(MONDAY).next)
+        assertNull(Practice().startOwn(MONDAY).own?.next)
 
         // Right on a second day, though it was not due yet.
         val learned = practice.answer(1, right, MONDAY + 2)
@@ -193,16 +194,14 @@ class PracticeTest {
     }
 
     @Test
-    fun `practicing own mistakes leaves today's five alone`() {
-        var practice = afterMistakes(1, 2).startFive(MONDAY + 1, drills)
+    fun `a round of own mistakes goes on where it was, and leaves today's five alone`() {
+        var practice = afterMistakes(1, 2).startFive(MONDAY + 1, drills).startOwn(MONDAY + 1)
         val five = practice.five
-        var own = practice.ownMistakes(MONDAY + 1)
-        while (true) {
-            val question = own.next ?: break
-            practice = practice.answered(question, right, MONDAY + 1)
-            own = own.answered(question, right)
+        for (done in 1..2) {
+            practice = practice.answeredInOwn(practice.nextOwn, right, MONDAY + 1).reopened()
+            assertEquals(done to done, practice.own?.done to practice.own?.right)
         }
-        assertEquals(2 to 2, own.done to own.right)
+        assertNull(practice.own?.next)
         assertEquals(listOf(MONDAY + 4, MONDAY + 4), practice.mistakes.map { it.dueOn })
         assertEquals(five, practice.five)
     }
@@ -250,10 +249,12 @@ class PracticeTest {
                 ledger.note(practice.next.view, answer, day)
                 goOnWith(practice.answerNext(answer, day))
             }
-            for (question in practice.ownMistakes(day).questions.take(random.nextInt(4))) {
+            goOnWith(practice.startOwn(day))
+            repeat(random.nextInt(4)) {
+                val question = practice.own?.next ?: return@repeat
                 val answer = anyAnswer()
                 ledger.note(question.view, answer, day)
-                goOnWith(practice.answered(question, answer, day))
+                goOnWith(practice.answeredInOwn(question, answer, day))
             }
         }
         assertTrue(ledger.learned > 50, "Only ${ledger.learned} mistakes were learned")
@@ -277,6 +278,8 @@ class PracticeTest {
     private fun Practice.answerNext(feedback: Feedback, day: Long): Practice = answeredInFive(next, feedback, day)
 
     private val Practice.next: Question get() = assertNotNull(five?.next)
+
+    private val Practice.nextOwn: Question get() = assertNotNull(own?.next)
 
     private val Practice.questions: List<Question> get() = assertNotNull(five).questions
 

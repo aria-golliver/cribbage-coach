@@ -478,6 +478,15 @@ class AppFlowTest {
     }
 
     @Test
+    fun aDoubleTapLaysACard() {
+        button("New game").performClick()
+        playUntil(hasText("Choose a card to play"))
+        val lowest = yourHand().minBy { it.rank }
+        card(lowest).performTouchInput { doubleClick() }
+        compose.waitUntil(TIMEOUT) { lowest !in yourHand() }
+    }
+
+    @Test
     fun settingsAndTheScoringChartOpenAndClose() {
         // Two taps that both arrive before the page is up still open it only once.
         val open = checkNotNull(button("Settings").fetchSemanticsNode().config[SemanticsActions.OnClick].action)

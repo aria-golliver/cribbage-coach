@@ -80,6 +80,7 @@ fun GameScreen(
     val table by session.table.collectAsStateWithLifecycle()
     val counting = table.scene == Scene.SHOW || (table.scene == Scene.GAME_OVER && table.game.lastCounted != null)
     val hasCoach = session.settings.coach || table.guided
+    val doubleTaps = LocalDoubleTaps.current
     // First, so that a move is said before what the coach makes of it.
     Announcement(table.news.joinToString(" "))
     Box(Modifier.fillMaxSize().semantics { paneTitle = "Game" }) {
@@ -93,7 +94,11 @@ fun GameScreen(
                     // Without a gap, because the play area leaves one for the shadow of its paper.
                     Column(Modifier.weight(1f)) {
                         PlayArea(table, opening, hasCoach, Modifier.weight(1f))
-                        YourHand(table, session::tap)
+                        YourHand(table) {
+                            // Tapping a card twice lays it.
+                            doubleTaps.areMeant = table.scene == Scene.PLAY
+                            session.tap(it)
+                        }
                     }
                 }
                 if (!table.asksForCount) {

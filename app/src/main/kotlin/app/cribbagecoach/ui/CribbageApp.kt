@@ -76,7 +76,7 @@ fun CribbageApp(model: AppViewModel) {
         Modifier
             .fillMaxSize()
             .tableBackground()
-            .ignoringDoubleTaps()
+            .ignoringDoubleTaps(LocalDoubleTaps.current)
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {

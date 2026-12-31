@@ -10,7 +10,7 @@ import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
 import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.cardsOf
-import kotlin.system.measureNanoTime
+import java.lang.management.ManagementFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -30,11 +30,14 @@ class WinAnalyzerTest {
         }
     }
 
+    /** The app may work on several choices at the same moment. */
     @Test
-    fun `the same view always gives the same answer`() {
+    fun `the same view always gives the same answer, even on several threads at once`() {
         val toss = tossAt(117, 116, "2S 4C 5C 7D 9D 9H", isDealer = true)
-        assertEquals(wins(WinAnalyzer.tosses(toss)), wins(WinAnalyzer.tosses(toss)))
-        assertEquals(wins(WinAnalyzer.plays(onJack)), wins(WinAnalyzer.plays(onJack)))
+        val answers = List(16) { it }.parallelStream().map {
+            wins(WinAnalyzer.tosses(toss)) to wins(WinAnalyzer.plays(onJack))
+        }.toList()
+        assertEquals(1, answers.distinct().size)
     }
 
     /** What a choice gives up must not hang on the deals that happened to come up. */
@@ -90,9 +93,42 @@ class WinAnalyzerTest {
         assertWins(0.41, dealing, "5C 7D")
 
         val plays = wins(WinAnalyzer.plays(onJack))
-        assertEquals(0.99, plays.getValue(Rank.NINE), absoluteTolerance = 0.03)
-        assertEquals(0.75, plays.getValue(Rank.TWO), absoluteTolerance = 0.07)
+        assertEquals(0.97, plays.getValue(Rank.NINE), absoluteTolerance = 0.03)
+        assertEquals(0.72, plays.getValue(Rank.TWO), absoluteTolerance = 0.07)
     }
+
+    /** In thousands of hands the 4 and the 5 won 83 and 27 times in 100 here, and then the 4 won 90 and the 3 only 12. */
+    @Test
+    fun `the cards that the opponent has laid say something about the rest`() {
+        val withFive = onJack.copy(
+            score = 112,
+            hand = cardsOf("4H 5D 6H"),
+            tossed = cardsOf("AH 10H"),
+            starter = Card.parse("JS"),
+            sequence = laid("3C 6C 8D"),
+            opponentCards = 2,
+        )
+        val chances = wins(WinAnalyzer.plays(withFive))
+        assertEquals(0.83, chances.getValue(Rank.FOUR), absoluteTolerance = 0.05)
+        assertEquals(0.27, chances.getValue(Rank.FIVE), absoluteTolerance = 0.05)
+
+        val withThree = onJack.copy(
+            score = 114,
+            opponentScore = 112,
+            hand = cardsOf("3S 4H"),
+            tossed = cardsOf("AD QH"),
+            starter = Card.parse("10D"),
+            finished = listOf(laid("7C 8D 8C 8H")),
+            sequence = laid("5D"),
+            opponentCards = 1,
+        )
+        val others = wins(WinAnalyzer.plays(withThree))
+        assertTrue(others.getValue(Rank.FOUR) > others.getValue(Rank.THREE) + 0.25, "$others")
+    }
+
+    /** [cards] laid in turn, the computer's first. */
+    private fun laid(cards: String): List<PlayedCard> =
+        cardsOf(cards).mapIndexed { i, card -> PlayedCard(if (i % 2 == 0) Seat.COMPUTER else Seat.YOU, card) }
 
     @Test
     fun `it answers quickly`() {
@@ -102,9 +138,17 @@ class WinAnalyzerTest {
             WinAnalyzer.tosses(toss)
             WinAnalyzer.plays(lead)
         }
-        val forToss = (1..10).minOf { measureNanoTime { WinAnalyzer.tosses(toss) } } / 1_000_000
-        val forLead = (1..10).minOf { measureNanoTime { WinAnalyzer.plays(lead) } } / 1_000_000
+        val forToss = averageMillis { WinAnalyzer.tosses(toss) }
+        val forLead = averageMillis { WinAnalyzer.plays(lead) }
         assertTrue(forToss < 500 && forLead < 200, "Took $forToss ms and $forLead ms")
+    }
+
+    /** Leaves out the time that this thread had to wait for other programs. */
+    private fun averageMillis(work: () -> Unit): Long {
+        val threads = ManagementFactory.getThreadMXBean()
+        val start = threads.currentThreadCpuTime
+        repeat(10) { work() }
+        return (threads.currentThreadCpuTime - start) / 10 / 1_000_000
     }
 
     private fun <T> wins(odds: Map<T, Odds>): Map<T, Double> = odds.mapValues { it.value.win }

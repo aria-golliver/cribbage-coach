@@ -49,6 +49,12 @@ internal class Playout(private val view: PlayerView) {
         playOn(last = leader)
     }
 
+    /** The card that the opponent would lay next if they had [opponentHand]. */
+    fun answer(opponentHand: IntArray): Int {
+        reset(opponentHand)
+        return choose(opponent, me, alone = view.sequence.lastOrNull()?.seat == view.seat.other)
+    }
+
     /** Finishes the hand after a card from [last]. */
     private fun playOn(last: Side) {
         var before = last

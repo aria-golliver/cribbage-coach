@@ -3,6 +3,7 @@ package app.cribbagecoach.ai
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
+import kotlin.math.pow
 import kotlin.random.Random
 
 /**
@@ -12,10 +13,11 @@ import kotlin.random.Random
  * It deals out the cards that the player cannot see, thousands of times. Each time the opponent tosses
  * as the Standard computer would, both sides play the hand sensibly, and the points are counted until
  * someone has won. If nobody has by the end of the hand, [WinTable] says how the rest tends to go.
- * Every choice meets the same deals, and the same view always gives the same answer.
+ * Hands that do not explain the cards that the opponent has laid count for less. Every choice meets the
+ * same deals, and the same view always gives the same answer.
  */
 object WinAnalyzer {
-    /** Enough for other deals to change the gap between two choices by only about 2 games in 1,000. */
+    /** Enough for other deals to change the gap between two choices by only about 3 games in 1,000. */
     private const val DEALS = 8_000
 
     /** What becomes of the game after each of the fifteen tosses, by the two cards tossed. */
@@ -61,6 +63,12 @@ private class Dealing(private val view: PlayerView, seed: Int) {
     private val possible = view.hiddenCards()
     private val shown = view.laidBy(view.seat.other)
 
+    /** The opponent's turns so far: the table before each one, and the rank that they laid. */
+    private val turns = view.opponentTurns().map { (before, card) -> Playout(before) to card.rank.order }
+
+    /** What [likelihood] has worked out for the hands that have come up, by their [rankKey]. */
+    private val likelihoods = HashMap<Int, Double>()
+
     fun next(): Deal {
         val cards = unseen.shuffled(random)
         val drawn = cards.take(6 - shown.size)
@@ -68,10 +76,20 @@ private class Dealing(private val view: PlayerView, seed: Int) {
         val held = drawn - toss.toSet()
         val starters = view.starter?.let(::listOf) ?: cards.subList(drawn.size, drawn.size + STARTERS)
         val fits = held.size == 4 - shown.size && possible.containsAll(held)
-        if (fits) return Deal(shown + held, held, toss, starters, weight = 1.0)
+        if (fits) return Deal(shown + held, held, toss, starters, weight = likelihood(held))
 
         val others = possible.shuffled(random).take(4 - shown.size)
-        return Deal(shown + others, others, (cards - others.toSet()).take(2), starters, weight = MISFIT)
+        val weight = MISFIT * likelihood(others)
+        return Deal(shown + others, others, (cards - others.toSet()).take(2), starters, weight)
+    }
+
+    /** What a deal counts for that leaves the opponent with [held], going by the cards they laid before. */
+    private fun likelihood(held: List<Card>): Double = likelihoods.getOrPut(rankKey(held)) {
+        val surprises = turns.indices.count { turn ->
+            val (playout, laid) = turns[turn]
+            playout.answer(countByRank(held + shown.drop(turn))) != laid
+        }
+        SURPRISE.pow(surprises)
     }
 
     private companion object {
@@ -82,7 +100,13 @@ private class Dealing(private val view: PlayerView, seed: Int) {
          * What a deal counts for when the Standard computer would have tossed a card that was laid, and
          * the opponent gets any cards instead. They may not be as good as the Standard computer.
          */
-        const val MISFIT = 0.1
+        const val MISFIT = 0.02
+
+        /**
+         * What a hand counts for when a [Playout] would have laid another card from it. The two choose
+         * the same card about 7 times in 10, so this makes a hand less likely but does not rule it out.
+         */
+        const val SURPRISE = 0.2
     }
 }
 

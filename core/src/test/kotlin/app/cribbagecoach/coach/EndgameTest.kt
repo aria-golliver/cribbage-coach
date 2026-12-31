@@ -109,8 +109,8 @@ class EndgameTest {
         val onJack = answerAt(119, 113, "2D 2H 4S 9S", starter = "8H", lead = "JC")
         val chance = "The computer needs 8 and counts first, so your best chance is to peg 2 in the play. " +
             "Small cards like 2♦ are worth saving for when nothing else fits under 31."
-        assertHint(onJack, "9S", "$chance 9♠ gets you there about 95 times in 100, and 2♦ only about 65.")
-        assertCostly(onJack, "2D", "$chance 2♦ wins about 25 fewer games in 100.")
+        assertHint(onJack, "9S", "$chance 9♠ nearly always gets you there, and 2♦ only about 60 times in 100.")
+        assertCostly(onJack, "2D", "$chance 2♦ wins about 35 fewer games in 100.")
     }
 
     @Test

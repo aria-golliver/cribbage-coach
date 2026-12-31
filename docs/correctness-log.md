@@ -1,6 +1,6 @@
 # Correctness log
 
-Things the app got wrong, kept apart from the [proposals](proposals.md). All of these were in version code 8 (commit `11da7ff`) and are fixed in version 1.1.
+Things the app got wrong, kept apart from the [proposals](proposals.md). The numbered ones were in version code 8 (commit `11da7ff`) and are fixed in version 1.1. One more is [not fixed yet](#not-fixed-yet).
 
 | # | Problem | Fixed in |
 |---|---|---|
@@ -80,6 +80,12 @@ For example "Hand 7.5, minus 4.7 for the crib, comes to 2.9". Each number was ro
 ## 12. The guide told new players to bring the count to 15 when it was already higher
 
 In the guided first game, if you led a king and the computer answered with another, the note said to bring the count to 15 or 31. From 20, no card does either. Now it only names what one card can do.
+
+## Not fixed yet
+
+**In the first guided game, the end of a longer note can be hidden.** This happens on small screens (720 by 1280) and with large text. The note scrolls, but nothing shows that it goes on, and it can't be called back after "Got it". At normal text size every note fits on a Pixel 11 Pro.
+
+New in version 1.1, and parked while small screens are not being tested. A likely fix, not tried yet: let the note take up 70% of the height instead of half until cards have been played (`Note` in `GameScreen.kt`).
 
 ## Checked and found right
 

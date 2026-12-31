@@ -257,6 +257,19 @@ class GameSessionTest {
     }
 
     @Test
+    fun `a second tap on the button does not skip the hand that was just counted`() = runTest {
+        val sitting = Sitting(this, SavedGame(Hand.lead.copy(phase = Phase.SHOW)))
+        sitting.settle()
+        for (counted in 1..3) {
+            sitting.session.act()
+            advanceTimeBy(300)
+            sitting.session.act()
+            sitting.settle()
+            assertEquals(counted, sitting.table.game.counted)
+        }
+    }
+
+    @Test
     fun `tapping the chosen card again plays it`() = runTest {
         val session = session(dealt(Seat.COMPUTER))
         val random = Random(1)

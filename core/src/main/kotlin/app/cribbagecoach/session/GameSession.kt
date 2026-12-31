@@ -74,7 +74,7 @@ class GameSession(
     private var game: GameState = saved.game
 
     private val _table = MutableStateFlow(
-        TableState(game = game, guided = guided, scene = sceneOf(game), laid = laidIn(game)),
+        TableState(game = game, guided = guided, scene = sceneOf(game), laid = laidIn(game), action = WAIT),
     )
     val table: StateFlow<TableState> = _table.asStateFlow()
 
@@ -265,6 +265,8 @@ class GameSession(
 
     /** Lets the computer play until the player has something to do or to read. */
     private suspend fun carryOn() {
+        // A hand that has been counted and a final score are there to be looked at.
+        if (game.lastCounted != null || game.winner != null) delay(SECOND_TAP)
         while (true) {
             if (showNote()) return
             val move = computerMove() ?: break
@@ -346,8 +348,8 @@ class GameSession(
         val CARRY_ON = TableAction("Carry on")
 
         /**
-         * How long a costly move is on the table before the button says [CARRY_ON]. Without this pause, a double tap
-         * on the button that plays a card would skip the comment.
+         * How long the button takes to come back to life when there is something new to look at. Without this pause,
+         * a double tap would skip the comment on a costly move, a hand that has been counted or the final score.
          */
         val SECOND_TAP = 400.milliseconds
 

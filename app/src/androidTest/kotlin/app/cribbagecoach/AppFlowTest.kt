@@ -131,6 +131,24 @@ class AppFlowTest {
     }
 
     @Test
+    fun theReplyToAWrongAnswerStaysUntilTheNextOne() {
+        val lesson = Lessons.all.first { lesson -> lesson.steps.any { it is FindStep } }
+        val i = lesson.steps.indexOfFirst { it is FindStep }
+        close()
+        Store(preferences, context.filesDir).stepsReached = mapOf(lesson.id to i)
+        open()
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        val (one, another) = (lesson.steps[i] as FindStep).cards
+        card(one).performClick()
+        button("Check").performClick()
+        compose.onNodeWithText("Not that one").assertExists()
+        // If the reply went away now, the cards could move away from under the next tap.
+        card(another).performClick()
+        compose.onNodeWithText("Not that one").assertExists()
+    }
+
+    @Test
     fun theRulesLeadToAFirstGameUnlessThereIsOneAlready() {
         val lesson = Lessons.all.last { it.track == Track.RULES }
         button("Learn to play").performClick()

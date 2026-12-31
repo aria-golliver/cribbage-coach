@@ -64,7 +64,7 @@ fun LookBack(title: String, choice: Choice) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(title)
         Circumstances(choice.view)
-        Position(choice.view, markOf = { choice.feedback.markOf(it, choice.cards) })
+        Position(choice.view, markOf = { markOf(it, choice.cards, choice.feedback.better) })
         Paper {
             PaperText("You ${if (choice.view.isToss) "tossed" else "played"} ${choice.cards.joinToString(" and ")}.")
             Comment(choice.feedback)

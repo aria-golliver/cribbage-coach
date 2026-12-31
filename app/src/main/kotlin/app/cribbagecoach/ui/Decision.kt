@@ -92,7 +92,7 @@ class Decision(
         }
     }
 
-    fun markOf(card: Card): CardMark = feedback?.markOf(card, selected) ?: when {
+    fun markOf(card: Card): CardMark = feedback?.let { markOf(card, selected, it.better) } ?: when {
         card in selected -> CardMark.SELECTED
         !view.isToss && card !in view.playable -> CardMark.FADED
         else -> CardMark.NONE
@@ -124,9 +124,9 @@ class Decision(
     }
 }
 
-/** Tells the cards that were [chosen] from those of a better choice, if there was one. */
-fun Feedback.markOf(card: Card, chosen: List<Card>): CardMark = when {
-    card in chosen && verdict == Verdict.BEST -> CardMark.GOOD_CHOICE
+/** Tells the cards that were [chosen] from those of a [better] choice, of which there are none if it was a good one. */
+fun markOf(card: Card, chosen: List<Card>, better: Set<Card>): CardMark = when {
+    card in chosen && better.isEmpty() -> CardMark.GOOD_CHOICE
     card in chosen && card in better -> CardMark.BOTH
     card in chosen -> CardMark.YOURS
     card in better -> CardMark.BETTER

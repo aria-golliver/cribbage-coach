@@ -197,7 +197,8 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
     var selected by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
     /** Which of the answers were found, in that order. */
     var found by rememberSaveable { mutableStateOf(emptyList<Int>()) }
-    var isWrong by rememberSaveable { mutableStateOf(false) }
+    /** The last answer that was not right. The reply to it stays until the next one, so that no card moves away. */
+    var missed by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
     var isGivenAway by rememberSaveable { mutableStateOf(false) }
     val isSolved = found.size == step.answers.size
     val answer = step.answers.indexOf(selected.toSet())
@@ -212,12 +213,8 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
                 else -> CardMark.NONE
             }
         },
-        onTap = { card ->
-            if (!isSolved) {
-                selected = if (card in selected) selected - card else selected + card
-                isWrong = false
-            }
-        },
+        onTap = { card: Card -> selected = if (card in selected) selected - card else selected + card }
+            .takeIf { !isSolved },
     )
     if (step.answers.size > 1) {
         if (!isGivenAway) {
@@ -234,14 +231,15 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
                         if (answer >= 0 && answer !in found) {
                             found = found + answer
                             selected = emptyList()
+                            missed = emptyList()
                             if (found.size == step.answers.size) onSolved()
                         } else {
-                            isWrong = true
+                            missed = selected
                         }
                     },
                     enabled = selected.isNotEmpty(),
                 )
-                if (isWrong) {
+                if (missed.isNotEmpty()) {
                     SideButton("Show me", {
                         found = step.answers.indices.toList()
                         isGivenAway = true
@@ -251,10 +249,15 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
                 }
             }
             // Below the buttons, so that they stay where they are.
-            if (isWrong && answer in found) {
-                Reply("Already found", "You have that one. Look for a different set.", isRight = false, Mood.THINKING)
-            } else if (isWrong) {
-                Reply("Not that one", step.hint, isRight = false, Mood.THINKING)
+            if (missed.isNotEmpty()) {
+                val isRepeat = step.answers.indexOf(missed.toSet()) in found
+                Reply(
+                    if (isRepeat) "Already found" else "Not that one",
+                    if (isRepeat) "You have that one. Look for a different set." else step.hint,
+                    isRight = false,
+                    Mood.THINKING,
+                    occasion = missed,
+                )
             }
         }
         isGivenAway -> {
@@ -293,21 +296,21 @@ private fun Count(step: CountStep, onSolved: () -> Unit) {
 private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
     var selected by rememberSaveable(stateSaver = CardsSaver) { mutableStateOf(emptyList()) }
     var isDone by rememberSaveable { mutableStateOf(false) }
+    val isRight = selected.toSet() == step.best
     step.board?.let { FigureView(it) }
     TableText(whoseCrib(step.isDealer), color = Palette.onTableSoft)
     CardRow(
         step.hand,
         markOf = { card ->
             when {
-                isDone && card in step.best -> CardMark.ANSWER
+                isDone -> markOf(card, selected, better = if (isRight) emptySet() else step.best)
                 card in selected -> CardMark.SELECTED
                 else -> CardMark.NONE
             }
         },
-        onTap = { card -> if (!isDone) selected = selected.afterTap(card) },
+        onTap = { card: Card -> selected = selected.afterTap(card) }.takeIf { !isDone },
     )
     if (isDone) {
-        val isRight = selected.toSet() == step.best
         val best = step.best.sortedWith(Card.ByRank).joinToString(" and ")
         Reply(if (isRight) "Good toss" else "Better: toss $best", step.explanation, isRight)
     } else {
@@ -325,7 +328,8 @@ private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
 @Composable
 private fun Play(step: PlayStep, onSolved: () -> Unit) {
     var selected by rememberSaveable(stateSaver = CardSaver) { mutableStateOf(null) }
-    var isWrong by rememberSaveable { mutableStateOf(false) }
+    /** The last answer that was not right. The reply to it stays until the next one, so that no card moves away. */
+    var missed by rememberSaveable(stateSaver = CardSaver) { mutableStateOf(null) }
     var isDone by rememberSaveable { mutableStateOf(false) }
     val count = step.sequence.sumOf { it.card.rank.value }
 
@@ -341,17 +345,12 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
         slots = maxOf(step.hand.size, 4),
         markOf = { card ->
             when {
+                card == selected -> if (isDone) CardMark.GOOD_CHOICE else CardMark.SELECTED
                 isDone && card in step.answers -> CardMark.ANSWER
-                card == selected -> CardMark.SELECTED
                 else -> CardMark.NONE
             }
         },
-        onTap = { card ->
-            if (!isDone) {
-                selected = card
-                isWrong = false
-            }
-        },
+        onTap = { card: Card -> selected = card }.takeIf { !isDone },
     )
     when {
         !isDone -> {
@@ -366,12 +365,12 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
                             isDone = true
                             onSolved()
                         } else {
-                            isWrong = true
+                            missed = selected
                         }
                     },
                     enabled = selected != null,
                 )
-                if (isWrong) {
+                if (missed != null) {
                     SideButton("Show me", {
                         selected = null
                         isDone = true
@@ -380,7 +379,7 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
                 }
             }
             // Below the buttons, so that they stay where they are.
-            if (isWrong) Reply("Try another", step.hint, isRight = false, Mood.THINKING)
+            if (missed != null) Reply("Try another", step.hint, isRight = false, Mood.THINKING, occasion = missed)
         }
         selected in step.answers -> Reply("Good play", step.explanation, isRight = true)
         else -> Reply("This is the one", step.explanation, isRight = true, Mood.HAPPY)

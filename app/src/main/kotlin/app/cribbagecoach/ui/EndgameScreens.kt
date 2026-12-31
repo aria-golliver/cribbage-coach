@@ -163,7 +163,7 @@ fun OutcomeScreen(hand: LastHand, game: LevelGame, onAgain: () -> Unit, onNext: 
             ) { PaperText(hand.takeaway, style = MaterialTheme.typography.bodyLarge) }
             if (slip != null) LookBack("What cost you the most", slip)
             Heading("Your toss")
-            Position(toss.view, markOf = { toss.feedback.markOf(it, toss.cards) })
+            Position(toss.view, markOf = { markOf(it, toss.cards, toss.feedback.better) })
             Paper {
                 PaperText("Games you would win in 100", style = MaterialTheme.typography.titleMedium)
                 PaperText("With these six cards, and all the others shuffled again each time.")

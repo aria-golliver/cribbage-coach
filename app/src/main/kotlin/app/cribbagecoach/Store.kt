@@ -56,7 +56,8 @@ class Store(private val preferences: SharedPreferences, private val folder: File
     /** Keeps a finished game, and lets go of the oldest one once there are too many. */
     fun keep(game: GameRecord) {
         write(fileOf(game.endedAt), GameRecord.serializer(), game)
-        for (old in pastGames.drop(GAMES_KEPT)) fileOf(old).delete()
+        // If the clock was set back, this game can look like the oldest.
+        for (old in pastGames.sortedByDescending { it == game.endedAt }.drop(GAMES_KEPT)) fileOf(old).delete()
     }
 
     private val games = File(folder, "games")

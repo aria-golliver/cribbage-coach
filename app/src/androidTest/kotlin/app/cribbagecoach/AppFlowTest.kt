@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -290,7 +292,8 @@ class AppFlowTest {
         waitFor(hasText("This is from one of your games", substring = true))
         answer()
         waitFor(hasText("Next"))
-        button("Next").performClick()
+        app.recreate()
+        goOn("Next")
         button("Next").assertDoesNotExist()
     }
 
@@ -320,7 +323,10 @@ class AppFlowTest {
         for (i in 1..5) {
             waitFor(hasText("$i of 5"))
             answer()
-            button("Next").performClick()
+            waitFor(hasText("Next"))
+            // The question will not be asked again, so what the coach says about the answer has to survive this.
+            if (i == 1) app.recreate()
+            goOn("Next")
         }
         compose.onNodeWithText("of 5 right", substring = true).assertExists()
         button("Done").performClick()
@@ -334,6 +340,7 @@ class AppFlowTest {
         button("Learn to play").performClick()
         openFromList("Count hands")
         compose.onNodeWithContentDescription("0 points").performScrollTo().performClick()
+        app.recreate()
         button("Next hand").performClick()
         compose.onNodeWithContentDescription("0 points").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
@@ -341,15 +348,18 @@ class AppFlowTest {
         openFromList("Choose discards")
         waitFor(isSelectable())
         answer()
-        compose.onNodeWithText("On average").assertExists()
-        button("Next hand").performClick()
+        waitFor(hasText("On average"))
+        app.recreate()
+        waitFor(hasText("On average"))
+        compose.onNodeWithText("of 1 right", substring = true).assertExists()
+        goOn("Next hand")
         waitFor(hasText("Toss these two"))
         compose.onNodeWithContentDescription("Back").performClick()
 
         openFromList("Choose a card to play")
         waitFor(isSelectable())
         answer()
-        button("Next hand").performClick()
+        goOn("Next hand")
         waitFor(hasText("Choose a card"))
     }
 
@@ -399,18 +409,35 @@ class AppFlowTest {
         return DiscardAnalyzer.analyze(yourHand(), isDealer).last().toss
     }
 
-    /** Answers a question in practice, rightly or not. */
-    private fun answer() = layCards(if (exists(hasText("Which two", substring = true))) 2 else 1)
+    /** Answers a question in practice, rightly or not. The second tap must not skip what the coach says about it. */
+    private fun answer() {
+        selectCards(if (exists(hasText("Which two", substring = true))) 2 else 1)
+        mainButton().performTouchInput { doubleClick() }
+    }
+
+    /** Goes on from the coach's comment, which stays up for a moment whatever the player does. */
+    private fun goOn(label: String) {
+        waitFor(hasText(label) and hasClickAction() and isEnabled())
+        button(label).performClick()
+    }
 
     private fun layCards(n: Int) {
-        val live = compose.onAllNodes(isSelectable() and isEnabled())
-        repeat(n) { live[it].performClick() }
+        selectCards(n)
         pressMain()
     }
 
+    private fun selectCards(n: Int) {
+        val live = compose.onAllNodes(isSelectable() and isEnabled())
+        repeat(n) { live[it].performClick() }
+    }
+
     private fun pressMain() {
+        mainButton().performClick()
+    }
+
+    private fun mainButton(): SemanticsNodeInteraction {
         val label = MainButtons.first { exists(hasText(it, substring = true) and hasClickAction() and isEnabled()) }
-        compose.onNode(hasText(label, substring = true) and hasClickAction() and isEnabled()).performClick()
+        return compose.onNode(hasText(label, substring = true) and hasClickAction() and isEnabled())
     }
 
     private fun button(text: String): SemanticsNodeInteraction = compose.onNode(hasText(text) and hasClickAction())

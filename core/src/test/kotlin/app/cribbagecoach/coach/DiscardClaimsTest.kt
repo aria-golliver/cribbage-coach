@@ -19,7 +19,7 @@ class DiscardClaimsTest {
     @Test
     fun `hints are true`() {
         discardPositions(POSITIONS, Random(11)).forEach { view ->
-            val hint = Coach.discardHint(view)
+            val hint = hintFor(view)
             check(view, hint.cards, hint.cards, hint.text)
         }
     }
@@ -29,7 +29,7 @@ class DiscardClaimsTest {
         val random = Random(12)
         discardPositions(POSITIONS, random).forEach { view ->
             val toss = view.hand.shuffled(random).take(2)
-            val feedback = Coach.discardFeedback(view, toss)
+            val feedback = feedbackOn(view, toss)
             check(view, toss.toSet(), feedback.better, feedback.text)
         }
     }
@@ -38,7 +38,7 @@ class DiscardClaimsTest {
     fun `what is said near the end of a game is true`() {
         val views = lateChoices(LATE_GAMES, seed = 31, ::computerPlayers) +
             lateChoices(LATE_GAMES, seed = 32_000, ::randomPlayers)
-        views.filter { it.starter == null }.parallelStream().forEach { view ->
+        views.filter { it.isToss }.parallelStream().forEach { view ->
             val study = Coach.study(view)
             val odds = WinAnalyzer.tosses(view)
             val hint = study.hint()

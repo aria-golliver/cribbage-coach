@@ -126,7 +126,7 @@ private class Line(private val view: PlayerView, private val first: Rank? = null
         }
         val crib = HandTotals(view.tossed + deal.toss, isCrib = true)
         for (starter in deal.starters) {
-            val heels = if (view.starter == null && starter.rank == Rank.JACK) 2 else 0
+            val heels = if (view.isToss && starter.rank == Rank.JACK) 2 else 0
             odds.add(
                 weight = deal.weight,
                 me = view.score + mine + if (view.isDealer) heels else 0,

@@ -41,7 +41,7 @@ class EndgameTest {
                 "This toss keeps 6 or more whatever the starter is, " +
                 "and tossing A♠ and K♥ with only 27 of the 46 starters.",
         )
-        assertEquals(Verdict.COSTLY, Coach.discardFeedback(close, cardsOf("AS KH")).verdict)
+        assertEquals(Verdict.COSTLY, feedbackOn(close, cardsOf("AS KH")).verdict)
     }
 
     @Test
@@ -104,7 +104,7 @@ class EndgameTest {
             "The computer needs 5 and counts first, so your best chance is to peg 4 in the play. " +
                 "This toss gets you there about 65 times in 100, and tossing 5♣ and 7♦ only about 30.",
         )
-        assertEquals(Verdict.COSTLY, Coach.discardFeedback(toss, cardsOf("5C 7D")).verdict)
+        assertEquals(Verdict.COSTLY, feedbackOn(toss, cardsOf("5C 7D")).verdict)
 
         val onJack = answerAt(119, 113, "2D 2H 4S 9S", starter = "8H", lead = "JC")
         val chance = "The computer needs 8 and counts first, so your best chance is to peg 2 in the play. " +
@@ -165,7 +165,7 @@ class EndgameTest {
 
     /** Every choice in [view], best on average first. */
     private fun options(view: PlayerView, seed: Int = 1): List<Option> =
-        if (view.starter == null) {
+        if (view.isToss) {
             val odds = WinAnalyzer.tosses(view, seed)
             DiscardAnalyzer.analyze(view.hand, view.isDealer).map { Option(it.toss, it.net, odds.getValue(it.toss.toSet())) }
         } else {
@@ -211,7 +211,7 @@ class EndgameTest {
 
     @Test
     fun `passing up a win is always costly`() {
-        val chances = lateChoices(800, 71, ::randomPlayers).filter { it.starter != null }.mapNotNull { view ->
+        val chances = lateChoices(800, 71, ::randomPlayers).filterNot { it.isToss }.mapNotNull { view ->
             val (winning, others) = PlayAnalyzer.analyze(view).partition { view.score + it.pointsNow >= GAME_POINTS }
             if (winning.isEmpty() || others.isEmpty()) null else Triple(view, winning, others)
         }
@@ -257,7 +257,7 @@ class EndgameTest {
         views.toList().parallelStream().forEach { view ->
             val (start, middle) = listOf(0, 99).map { Coach.study(view.copy(score = it, opponentScore = it)) }
             assertEquals(start.hint(), middle.hint())
-            val choices = if (view.starter == null) view.hand.chunked(2) else view.playable.map { listOf(it) }
+            val choices = if (view.isToss) view.hand.chunked(2) else view.playable.map { listOf(it) }
             for (choice in choices) {
                 assertEquals(start.feedback(choice).copy(cost = 0.0), middle.feedback(choice).copy(cost = 0.0))
             }

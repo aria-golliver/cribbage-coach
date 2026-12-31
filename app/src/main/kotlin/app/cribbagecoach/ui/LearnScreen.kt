@@ -34,6 +34,7 @@ import app.cribbagecoach.R
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.lessons.Track
+import app.cribbagecoach.review.OwnMistakes
 import app.cribbagecoach.review.Round
 import app.cribbagecoach.ui.theme.Palette
 
@@ -42,7 +43,7 @@ fun LearnScreen(
     finished: Set<String>,
     hasGame: Boolean,
     five: Round?,
-    mistakes: Int,
+    mistakes: OwnMistakes,
     pastGames: Int,
     onLesson: (String) -> Unit,
     onGuidedGame: () -> Unit,
@@ -102,11 +103,8 @@ fun LearnScreen(
             }
             item { SectionTitle("Practice") }
             item { Entry(TODAYS_FIVE, five.progress(), onClick = onFive) }
-            if (mistakes > 0) {
-                item {
-                    val summary = if (mistakes == 1) "One choice to get right." else "$mistakes choices to get right."
-                    Entry(OWN_MISTAKES, summary, onClick = onMistakes)
-                }
+            if (mistakes.due + mistakes.resting > 0) {
+                item { Entry(OWN_MISTAKES, mistakes.summary(), enabled = mistakes.due > 0, onClick = onMistakes) }
             }
             item { Entry("Count hands", "Work out what a hand is worth, then check.", onClick = onCountDrill) }
             item {
@@ -142,12 +140,20 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-fun Entry(title: String, summary: String, number: Int? = null, isDone: Boolean = false, onClick: () -> Unit) {
+fun Entry(
+    title: String,
+    summary: String,
+    number: Int? = null,
+    isDone: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick,
         Modifier.fillMaxWidth().semantics { role = Role.Button },
         shape = MaterialTheme.shapes.medium,
-        color = Palette.raised,
+        enabled = enabled,
+        color = if (enabled) Palette.raised else Palette.raised.copy(alpha = 0.5f),
         contentColor = Palette.onTable,
     ) {
         Row(

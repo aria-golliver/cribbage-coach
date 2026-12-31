@@ -153,17 +153,18 @@ class PracticeTest {
 
     @Test
     fun `tapping twice does not answer the next question as well`() {
-        val start = afterMistakes(1, 2).startFive(MONDAY + 1, drills)
+        val start = afterMistakes(1, 2).startFive(MONDAY + 1, drills).startOwn(MONDAY + 1)
         for (answer in listOf(right, wrong)) {
             val once = start.answeredInFive(start.next, answer, MONDAY + 1)
             assertEquals(1, once.five?.done)
             assertEquals(once, once.answeredInFive(start.next, right, MONDAY + 1))
             assertEquals(once, once.answeredInFive(start.next, wrong, MONDAY + 1))
-        }
 
-        val own = start.ownMistakes(MONDAY + 1)
-        val first = assertNotNull(own.next)
-        assertEquals(1, own.answered(first, right).answered(first, right).done)
+            val own = start.answeredInOwn(start.nextOwn, answer, MONDAY + 1)
+            assertEquals(1, own.own?.done)
+            assertEquals(own, own.answeredInOwn(start.nextOwn, right, MONDAY + 1))
+            assertEquals(own, own.answeredInOwn(start.nextOwn, wrong, MONDAY + 1))
+        }
     }
 
     @Test
@@ -179,13 +180,12 @@ class PracticeTest {
     }
 
     @Test
-    fun `own mistakes can be practiced whether or not they are due`() {
+    fun `a round of own mistakes asks those that are due`() {
         val practice = afterMistakes(1, 2, 3, 4).answer(1, right, MONDAY + 1).answer(3, wrong, MONDAY + 1)
-        fun orderOn(day: Long) = practice.ownMistakes(day).questions.map { it.view }
-        assertEquals(listOf(2, 4, 3, 1).map(::position), orderOn(MONDAY + 1))
-        assertEquals(listOf(2, 3, 4, 1).map(::position), orderOn(MONDAY + 2))
-        assertEquals(listOf(1, 2, 3, 4).map(::position), orderOn(MONDAY + 4))
-        assertNull(Practice().ownMistakes(MONDAY).next)
+        for ((day, due) in listOf(0 to emptyList(), 1 to listOf(2, 4), 2 to listOf(2, 3, 4), 4 to listOf(1, 2, 3, 4))) {
+            assertEquals(OwnMistakes(due.size, resting = 4 - due.size), practice.ownMistakes(MONDAY + day))
+            assertEquals(due.map(::position), practice.startOwn(MONDAY + day).own?.questions?.map { it.view })
+        }
 
         // Right on a second day, though it was not due yet.
         val learned = practice.answer(1, right, MONDAY + 2)
@@ -193,16 +193,50 @@ class PracticeTest {
     }
 
     @Test
-    fun `practicing own mistakes leaves today's five alone`() {
-        var practice = afterMistakes(1, 2).startFive(MONDAY + 1, drills)
+    fun `the mistakes of a game are asked until each has been right that day`() {
+        val game = listOf(1, 2, 3).map { Question(position(it), isFromGame = true) }
+        fun assertAsked(expected: List<Int>, practice: Practice, day: Long) =
+            assertEquals(expected.map(::position), practice.startOwn(day, game).own?.questions?.map { it.view })
+
+        val first = afterMistakes(1, 2, 3).answer(1, right, MONDAY).answer(2, wrong, MONDAY)
+        assertAsked(listOf(2, 3), first, MONDAY)
+        assertAsked(listOf(1, 2, 3), first, MONDAY + 1)
+
+        // The first is right for the second time, and with that it is learned.
+        val second = first.answer(1, right, MONDAY + 1).answer(3, right, MONDAY + 1)
+        assertEquals(listOf(position(2), position(3)), second.mistakes.map { it.question.view })
+        assertAsked(listOf(2), second, MONDAY + 1)
+        assertAsked(listOf(1, 2, 3), second, MONDAY + 2)
+
+        assertAsked(listOf(1, 2, 3), second.answer(2, right, MONDAY + 1), MONDAY + 1)
+        assertAsked(listOf(1, 2), second.answered(game.first(), wrong, MONDAY + 1), MONDAY + 1)
+
+        // Only the costliest are kept, so the mistakes of a game need not be among them.
+        val unknown = Practice().answered(game.first(), right, MONDAY)
+        assertAsked(listOf(2, 3), unknown, MONDAY)
+        assertAsked(listOf(1, 2, 3), unknown, MONDAY + 1)
+    }
+
+    @Test
+    fun `the player is told how many mistakes are due, or else that they come back`() {
+        val said = mapOf(
+            OwnMistakes(due = 3, resting = 11) to "3 choices to get right.",
+            OwnMistakes(due = 1, resting = 0) to "One choice to get right.",
+            OwnMistakes(due = 0, resting = 11) to "Nothing due today. 11 come back in the next few days.",
+            OwnMistakes(due = 0, resting = 1) to "Nothing due today. One comes back in the next few days.",
+        )
+        assertEquals(said, said.mapValues { (mistakes) -> mistakes.summary() })
+    }
+
+    @Test
+    fun `a round of own mistakes goes on where it was, and leaves today's five alone`() {
+        var practice = afterMistakes(1, 2).startFive(MONDAY + 1, drills).startOwn(MONDAY + 1)
         val five = practice.five
-        var own = practice.ownMistakes(MONDAY + 1)
-        while (true) {
-            val question = own.next ?: break
-            practice = practice.answered(question, right, MONDAY + 1)
-            own = own.answered(question, right)
+        for (done in 1..2) {
+            practice = practice.answeredInOwn(practice.nextOwn, right, MONDAY + 1).reopened()
+            assertEquals(done to done, practice.own?.done to practice.own?.right)
         }
-        assertEquals(2 to 2, own.done to own.right)
+        assertNull(practice.own?.next)
         assertEquals(listOf(MONDAY + 4, MONDAY + 4), practice.mistakes.map { it.dueOn })
         assertEquals(five, practice.five)
     }
@@ -250,10 +284,12 @@ class PracticeTest {
                 ledger.note(practice.next.view, answer, day)
                 goOnWith(practice.answerNext(answer, day))
             }
-            for (question in practice.ownMistakes(day).questions.take(random.nextInt(4))) {
+            goOnWith(practice.startOwn(day))
+            repeat(random.nextInt(4)) {
+                val question = practice.own?.next ?: return@repeat
                 val answer = anyAnswer()
                 ledger.note(question.view, answer, day)
-                goOnWith(practice.answered(question, answer, day))
+                goOnWith(practice.answeredInOwn(question, answer, day))
             }
         }
         assertTrue(ledger.learned > 50, "Only ${ledger.learned} mistakes were learned")
@@ -278,10 +314,12 @@ class PracticeTest {
 
     private val Practice.next: Question get() = assertNotNull(five?.next)
 
+    private val Practice.nextOwn: Question get() = assertNotNull(own?.next)
+
     private val Practice.questions: List<Question> get() = assertNotNull(five).questions
 
     /** Whether some ask for a discard and others for a card to play. */
-    private val List<Question>.areOfBothKinds: Boolean get() = map { it.view.starter == null }.toSet().size == 2
+    private val List<Question>.areOfBothKinds: Boolean get() = map { it.view.isToss }.toSet().size == 2
 
     /** The positions from games that would be among the five of [day]. */
     private fun Practice.dueOn(day: Long): List<PlayerView> =

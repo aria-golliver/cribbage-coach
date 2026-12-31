@@ -34,7 +34,7 @@ internal class LowCardCoach(
     private val view: PlayerView,
     private val judge: (isLowest: Boolean) -> Verdict = { if (it) Verdict.BEST else Verdict.COSTLY },
 ) : Study {
-    private val lowest = if (view.starter == null) view.hand.take(2) else view.playable.take(1)
+    private val lowest = if (view.isToss) view.hand.take(2) else view.playable.take(1)
 
     override fun hint() = Advice("Lowest first", "That is $lowest.", lowest.toSet())
 

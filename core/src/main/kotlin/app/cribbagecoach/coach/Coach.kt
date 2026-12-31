@@ -46,7 +46,13 @@ interface Study {
 
     /** [cards] are the two that were tossed, or the one that was played. */
     fun feedback(cards: List<Card>): Feedback
+
+    /** What every toss comes to on average, best first. Empty if that is not what the coach goes by. */
+    val averages: List<TossAverage> get() = emptyList()
 }
+
+/** What the hand and the crib average with [toss], as a [sum] in words. */
+data class TossAverage(val toss: List<Card>, val sum: String)
 
 /** Turns the analysis of a decision into a short explanation for someone learning the game. */
 object Coach {
@@ -54,15 +60,5 @@ object Coach {
      * Thinks through the choice that [view] faces: which two of six cards to toss, or which card to play.
      * This is the slow part, so keep the result for both the hint and the comment.
      */
-    fun study(view: PlayerView): Study = if (view.starter == null) DiscardCoach(view) else PlayCoach(view)
-
-    fun discardHint(view: PlayerView): Advice = DiscardCoach(view).hint()
-
-    /** [view] is from before the discard, with all six cards in hand. */
-    fun discardFeedback(view: PlayerView, tossed: List<Card>): Feedback = DiscardCoach(view).feedback(tossed)
-
-    fun playHint(view: PlayerView): Advice = PlayCoach(view).hint()
-
-    /** [view] is from before the card was played. */
-    fun playFeedback(view: PlayerView, played: Card): Feedback = PlayCoach(view).feedback(listOf(played))
+    fun study(view: PlayerView): Study = if (view.isToss) DiscardCoach(view) else PlayCoach(view)
 }

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.cribbagecoach.ai.Level
 import app.cribbagecoach.review.GameRecord
 import app.cribbagecoach.review.Practice
 import app.cribbagecoach.rules.PerSeat
@@ -30,10 +29,17 @@ class StoreTest {
 
     @Test
     fun onlyTheLatestGamesAreKept() {
-        for (i in 1L..53L) store.keep(GameRecord(endedAt = i, PerSeat(121, 100), Level.EASY))
+        for (i in 1L..53L) store.keep(GameRecord(endedAt = i, PerSeat(121, 100)))
         assertEquals((53L downTo 4L).toList(), store.pastGames)
         assertEquals(PerSeat(121, 100), store.pastGame(53)?.scores)
         assertNull(store.pastGame(3))
+    }
+
+    @Test
+    fun aGameIsKeptEvenIfTheClockWasSetBack() {
+        for (i in 101L..150L) store.keep(GameRecord(endedAt = i, PerSeat(121, 100)))
+        store.keep(GameRecord(endedAt = 1, PerSeat(121, 100)))
+        assertEquals((150L downTo 102L) + 1L, store.pastGames)
     }
 
     @Test

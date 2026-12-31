@@ -37,8 +37,12 @@ data class Mistake(
 data class Practice(
     /** What is still to be learned, costliest first. */
     val mistakes: List<Mistake> = emptyList(),
+    /** What was right on the last day that anything was, and needs no more practice. */
+    val learned: List<Mistake> = emptyList(),
     /** The five that were started last. If that was yesterday, they can still be finished. */
     val five: Round? = null,
+    /** The round of the player's own mistakes that was started last. */
+    val own: Round? = null,
 ) {
     /** Today's five, or null if they have not been started. */
     fun fiveOn(today: Long): Round? = five?.takeIf { it.day == today }
@@ -49,15 +53,29 @@ data class Practice(
      */
     fun startFive(today: Long, drills: Drills): Practice {
         if (fiveOn(today) != null) return this
-        val own = mistakes.filter { it.dueOn <= today }.take(QUESTIONS_A_DAY).map { it.question }
+        val own = due(today).take(QUESTIONS_A_DAY)
         val new = List(QUESTIONS_A_DAY - own.size) { if (it % 2 == 0) drills.nextPlay() else drills.nextDiscard().view }
         return copy(five = Round(today, own + new.map { Question(it) }))
     }
 
-    /** All of the player's own mistakes, those that are due first. This round is for the caller to keep track of. */
-    fun ownMistakes(today: Long): Round {
-        val (due, resting) = mistakes.partition { it.dueOn <= today }
-        return Round(today, (due + resting.sortedBy { it.dueOn }).map { it.question })
+    /** Starts a round of the player's own mistakes that are due. */
+    fun startOwn(today: Long): Practice = copy(own = Round(today, due(today)))
+
+    /** Starts a round of the mistakes from one game. What was right today is left out, unless that is all of them. */
+    fun startOwn(today: Long, questions: List<Question>): Practice {
+        val left = questions.filterNot { wasRight(it, today) }
+        return copy(own = Round(today, left.ifEmpty { questions }))
+    }
+
+    /** Whether [question] was right the last time, if that was today. */
+    private fun wasRight(question: Question, today: Long): Boolean =
+        (mistakes + learned).find { it.isAbout(question.view) }?.rightOn == today
+
+    private fun due(today: Long): List<Question> = mistakes.filter { it.dueOn <= today }.map { it.question }
+
+    fun ownMistakes(today: Long): OwnMistakes {
+        val due = due(today).size
+        return OwnMistakes(due, resting = mistakes.size - due)
     }
 
     /** Takes in the costly choices of a game, even those that were taken back. */
@@ -66,14 +84,18 @@ data class Practice(
             practice.gotWrong(Question(choice.view, isFromGame = true), choice.feedback.cost, today)
         }
 
-    /** Takes the answer to one of [ownMistakes]. */
-    fun answered(question: Question, feedback: Feedback, today: Long): Practice =
-        if (feedback.isRight) gotRight(question, today) else gotWrong(question, feedback.cost, today)
-
     /** Takes the answer to the question that is up in the [five]. Any other has been answered already. */
     fun answeredInFive(question: Question, feedback: Feedback, today: Long): Practice =
         if (question != five?.next) this
         else answered(question, feedback, today).copy(five = five.answered(question, feedback))
+
+    /** The same for the round of the player's [own] mistakes. */
+    fun answeredInOwn(question: Question, feedback: Feedback, today: Long): Practice =
+        if (question != own?.next) this
+        else answered(question, feedback, today).copy(own = own.answered(question, feedback))
+
+    internal fun answered(question: Question, feedback: Feedback, today: Long): Practice =
+        if (feedback.isRight) gotRight(question, today) else gotWrong(question, feedback.cost, today)
 
     /** The player has only just been told what was better, so it does not come up again today. */
     private fun gotWrong(question: Question, cost: Double, today: Long): Practice {
@@ -83,14 +105,26 @@ data class Practice(
     }
 
     private fun gotRight(question: Question, today: Long): Practice {
-        val after = mistakes.mapNotNull {
-            when {
-                !it.isAbout(question.view) || it.rightOn == today -> it
-                it.rightOn == null -> it.copy(dueOn = today + REST_DAYS, rightOn = today)
-                else -> null
-            }
+        if (wasRight(question, today)) return this
+        val mistake = mistakes.find { it.isAbout(question.view) } ?: Mistake(question, cost = 0.0, dueOn = today)
+        val right = mistake.copy(dueOn = today + REST_DAYS, rightOn = today)
+        return if (mistake in mistakes && mistake.rightOn == null) {
+            copy(mistakes = mistakes.map { if (it == mistake) right else it })
+        } else {
+            copy(mistakes = mistakes - mistake, learned = learned.filter { it.rightOn == today } + right)
         }
-        return copy(mistakes = after)
+    }
+}
+
+/** How many of the player's own mistakes are due, and how many come up again later. */
+data class OwnMistakes(val due: Int, val resting: Int) {
+
+    /** What the button for them says. */
+    fun summary(): String = when {
+        due == 1 -> "One choice to get right."
+        due > 1 -> "$due choices to get right."
+        resting == 1 -> "Nothing due today. One comes back in the next few days."
+        else -> "Nothing due today. $resting come back in the next few days."
     }
 }
 

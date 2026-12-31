@@ -2,6 +2,7 @@ package app.cribbagecoach.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -12,11 +13,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +55,6 @@ private object Route {
     const val LESSON_DONE = "lesson-done/"
     const val LAST_HAND = "hand/"
     const val REVIEW = "review/"
-    const val GAME_MISTAKES = "mistakes/"
 }
 
 @Composable
@@ -147,7 +149,7 @@ private fun Screen(
             finished = model.finishedLessons,
             hasGame = model.hasGame,
             five = model.five,
-            mistakes = model.practice.mistakes.size,
+            mistakes = model.ownMistakes,
             pastGames = model.pastGames.size,
             onLesson = { open(Route.LESSON + it) },
             onGuidedGame = {
@@ -156,7 +158,10 @@ private fun Screen(
             },
             onEndgame = { open(Route.ENDGAME) },
             onFive = { open(Route.FIVE) },
-            onMistakes = { open(Route.MISTAKES) },
+            onMistakes = {
+                model.startOwnMistakes()
+                open(Route.MISTAKES)
+            },
             onCountDrill = { open(Route.COUNT_DRILL) },
             onDiscardDrill = { open(Route.DISCARD_DRILL) },
             onPlayDrill = { open(Route.PLAY_DRILL) },
@@ -185,7 +190,7 @@ private fun Screen(
             )
         }
         Route.FIVE -> TodaysFiveScreen(model.five, model::startFive, model::answerInFive, onClose = back)
-        Route.MISTAKES -> MistakesScreen(model.ownMistakes, model::answer, onClose = back)
+        Route.MISTAKES -> MistakesScreen(model.practice.own, model::answerInOwn, onClose = back)
         Route.COUNT_DRILL -> CountDrillScreen(onClose = back)
         Route.DISCARD_DRILL -> DiscardDrillScreen(onClose = back)
         Route.PLAY_DRILL -> PlayDrillScreen(onClose = back)
@@ -229,28 +234,30 @@ private fun Screen(
                 Route.LAST_HAND -> Endgame.hands.find { it.id == id }?.let { hand ->
                     LastHandRoute(hand, model, open, back, replace)
                 }
-                Route.REVIEW -> PastGame(id, model, HOW_IT_WENT, back) {
-                    ReviewScreen(it, onPractice = { open(Route.GAME_MISTAKES + id) }, onClose = back)
-                }
-                Route.GAME_MISTAKES -> PastGame(id, model, OWN_MISTAKES, back) {
-                    MistakesScreen(model.roundOf(it.mistakes), model::answer, onClose = back)
+                Route.REVIEW -> PastGame(id, model, back) { game ->
+                    val practice = {
+                        model.startMistakesOf(game)
+                        open(Route.MISTAKES)
+                    }
+                    ReviewScreen(game, onPractice = practice, onClose = back)
                 }
             }
         }
     }
 }
 
-/** Shows something about a past game once it has been read. Until then, there is only the [title]. */
+/** Shows how a past game went once it has been read. Until then, there is only the title. */
 @Composable
-private fun PastGame(
-    id: String,
-    model: AppViewModel,
-    title: String,
-    onClose: () -> Unit,
-    content: @Composable (GameRecord) -> Unit,
-) {
-    val game by produceState<GameRecord?>(null) { value = model.readPastGame(id.toLong()) }
-    game?.let { content(it) } ?: TopBar(title, onClose)
+private fun PastGame(id: String, model: AppViewModel, onClose: () -> Unit, content: @Composable (GameRecord) -> Unit) {
+    var isRead by remember { mutableStateOf(false) }
+    val game by produceState<GameRecord?>(null) {
+        value = model.readPastGame(id.toLong())
+        isRead = true
+    }
+    game?.let { content(it) } ?: Column {
+        TopBar(HOW_IT_WENT, onClose)
+        if (isRead) UnreadableGame()
+    }
 }
 
 @Composable

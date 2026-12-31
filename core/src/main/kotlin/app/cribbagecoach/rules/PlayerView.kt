@@ -25,6 +25,9 @@ data class PlayerView(
     val opponentCards: Int,
     val opponentSaidGo: Boolean,
 ) {
+    /** Whether two cards are to be tossed. Otherwise the starter has been cut, and one is to be played. */
+    val isToss: Boolean get() = starter == null
+
     val count: Int get() = sequence.sumOf { it.card.rank.value }
 
     val playable: List<Card> get() = hand.filter { count + it.rank.value <= COUNT_LIMIT }

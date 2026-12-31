@@ -19,6 +19,7 @@ import app.cribbagecoach.lessons.Drills
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.review.GameRecord
+import app.cribbagecoach.review.OwnMistakes
 import app.cribbagecoach.review.Practice
 import app.cribbagecoach.review.Question
 import app.cribbagecoach.review.Round
@@ -136,13 +137,13 @@ class AppViewModel(private val store: Store) : ViewModel() {
     private fun save(game: SavedGame) {
         val isOver = game.game.phase == Phase.GAME_OVER
         // Kept first, so that the app closing halfway can never lose the game altogether.
-        if (isOver) keep(game, settings.level)
+        if (isOver) keep(game)
         store.game = game.takeUnless { isOver }
         if (!isOver) hasGame = true
     }
 
-    private fun keep(game: SavedGame, level: Level) {
-        val record = GameRecord(System.currentTimeMillis(), game.game.scores, level, game.choices)
+    private fun keep(game: SavedGame) {
+        val record = GameRecord(System.currentTimeMillis(), game.game.scores, game.choices)
         store.keep(record)
         pastGames = store.pastGames
         lastGame = record.endedAt
@@ -159,7 +160,7 @@ class AppViewModel(private val store: Store) : ViewModel() {
     /** Kept with the player's other games once it is over. */
     fun startClosingGame() = startLevel(LevelGame.CLOSING, Endgame.closingGame()) {
         if (it.game.phase == Phase.GAME_OVER) {
-            keep(it, Level.STANDARD)
+            keep(it)
             finishLesson(LevelGame.CLOSING)
         }
     }
@@ -177,10 +178,6 @@ class AppViewModel(private val store: Store) : ViewModel() {
     /** Today's five, or null while they have not been put together. */
     val five: Round? get() = practice.fiveOn(today)
 
-    val ownMistakes: Round get() = practice.ownMistakes(today)
-
-    fun roundOf(questions: List<Question>) = Round(today, questions)
-
     /** Puts today's five together if that has not been done. Finding new positions takes a moment. */
     suspend fun startFive() {
         val five = withContext(Dispatchers.Default) { practice.startFive(today, Drills()).five }
@@ -191,7 +188,13 @@ class AppViewModel(private val store: Store) : ViewModel() {
     fun answerInFive(question: Question, feedback: Feedback) =
         update(practice.answeredInFive(question, feedback, today))
 
-    fun answer(question: Question, feedback: Feedback) = update(practice.answered(question, feedback, today))
+    val ownMistakes: OwnMistakes get() = practice.ownMistakes(today)
+
+    fun startOwnMistakes() = update(practice.startOwn(today))
+
+    fun startMistakesOf(game: GameRecord) = update(practice.startOwn(today, game.mistakes))
+
+    fun answerInOwn(question: Question, feedback: Feedback) = update(practice.answeredInOwn(question, feedback, today))
 
     private fun learnFrom(choices: List<Choice>) = update(practice.afterGame(choices, today))
 
@@ -231,7 +234,7 @@ class LevelGame(val id: String, val session: GameSession, saved: State<SavedGame
     var isPutAway by mutableStateOf(false)
 
     /** The toss that was not taken back, or null if there has not been one. */
-    val toss: Choice? get() = saved.choices.find { it.view.starter == null && !it.takenBack }
+    val toss: Choice? get() = saved.choices.find { it.view.isToss && !it.takenBack }
 
     companion object {
         /** Progress is saved under this name, so it must never change. */

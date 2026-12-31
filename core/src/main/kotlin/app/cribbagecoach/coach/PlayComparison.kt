@@ -32,9 +32,11 @@ internal class PlayComparison(
     }
 
     /** That the computer could win at once after this card, but not after the best one. */
-    fun gameAtStake(): String? = facts.gameAtStake(yours)
-        ?.takeIf { yours.fatalReplies.isNotEmpty() && best.fatalReplies.isEmpty() }
-        ?.let { "${it.removeSuffix(".")}, and nothing on ${best.card} could." }
+    fun gameAtStake(): String? {
+        if (yours.fatalReplies.isEmpty() || best.fatalReplies.isNotEmpty()) return null
+        val winners = facts.winners(yours).capitalized()
+        return "$winners could win the game for the computer, and nothing on ${best.card} could."
+    }
 
     /** What the computer can do with this card that it could not do with the best one. */
     fun problem(): String? = when {

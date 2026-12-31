@@ -62,9 +62,16 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         return when {
             all.all { it.fatalReplies.isEmpty() } -> null
             replies.isEmpty() -> "Nothing the computer could play on ${outlook.card} would win it the game."
-            replies.size > SHORT_LIST -> "Many cards on ${outlook.card} could win the game for the computer."
-            else -> "${oneOf(replies)} on ${outlook.card} could win the game for the computer.".capitalized()
+            replies.size > SHORT_LIST -> "${winners(outlook).capitalized()} could win the game for the computer."
+            // It says "only" because this speaks for the card, and "only any 10" would not be English.
+            else -> "Only ${winners(outlook).replace("any", "a")} could win the game for the computer."
         }
+    }
+
+    /** "a 3 on A♠", for the replies that could win the game for the computer. There has to be one. */
+    fun winners(outlook: CardOutlook): String {
+        val replies = outlook.fatalReplies
+        return "${if (replies.size > SHORT_LIST) "many cards" else oneOf(replies)} on ${outlook.card}"
     }
 
     fun safeLead(outlook: CardOutlook): String? =

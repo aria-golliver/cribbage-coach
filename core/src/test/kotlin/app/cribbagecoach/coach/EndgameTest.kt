@@ -125,7 +125,7 @@ class EndgameTest {
         assertHint(
             answerAt(107, 115, "AD AH 2D QH", starter = "8C", lead = "2S"), "2D",
             "The computer needs 6 and counts first, and your hand is worth 2 of the 14 you need. " +
-                "2♦ pairs the 2 for 2 points. A 2 on 2♦ could win the game for the computer.",
+                "2♦ pairs the 2 for 2 points. Only a 2 on 2♦ could win the game for the computer.",
         )
     }
 

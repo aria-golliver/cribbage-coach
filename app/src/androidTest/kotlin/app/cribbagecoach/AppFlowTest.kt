@@ -131,22 +131,22 @@ class AppFlowTest {
                 is CountStep -> {
                     val total = HandScorer.points(step.hand, step.starter, step.isCrib)
                     compose.onNodeWithContentDescription("$total points").performScrollTo().performClick()
-                    compose.onNodeWithText("$total is right").assertExists()
+                    compose.onNodeWithText("$total is right").assertIsDisplayed()
                 }
                 is DiscardStep -> {
                     for (c in step.best) card(c).performScrollTo().performClick()
                     button("Toss these two").performScrollTo().performClick()
-                    compose.onNodeWithText("Good toss").assertExists()
+                    compose.onNodeWithText("Good toss").assertIsDisplayed()
                 }
                 is PlayStep -> {
                     card(step.answers.first()).performScrollTo().performClick()
                     compose.onNode(hasText("Play ", substring = true) and hasClickAction())
                         .performScrollTo().performClick()
-                    compose.onNodeWithText("Good play").assertExists()
+                    compose.onNodeWithText("Good play").assertIsDisplayed()
                 }
                 is QuizStep -> {
                     button(step.options[step.answer]).performScrollTo().performClick()
-                    compose.onNodeWithText("That's right").assertExists()
+                    compose.onNodeWithText("That's right").assertIsDisplayed()
                 }
             }
             button(if (i == lesson.steps.lastIndex) "Finish" else "Next").assertIsEnabled().performClick()

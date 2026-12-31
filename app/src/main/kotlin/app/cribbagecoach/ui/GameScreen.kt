@@ -95,8 +95,11 @@ fun GameScreen(
                     CountPanel(table, isAnswering, hasCoach, session::submitCount, Modifier.weight(1f))
                 } else {
                     val isTossing = table.scene == Scene.DISCARD && !table.game.hasTossed(Seat.YOU)
-                    PlayArea(table, opening.takeIf { isTossing }, hasCoach, Modifier.weight(1f))
-                    YourHand(table, session::tap)
+                    // Without a gap, because the play area leaves one for the shadow of its paper.
+                    Column(Modifier.weight(1f)) {
+                        PlayArea(table, opening.takeIf { isTossing }, hasCoach, Modifier.weight(1f))
+                        YourHand(table, session::tap)
+                    }
                 }
                 if (!isAnswering) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,7 +223,7 @@ private fun Instruction(text: String, hasCoach: Boolean) {
 @Composable
 private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val isShort = maxHeight < 300.dp
+        val isShort = maxHeight < 308.dp
         Column(Modifier.fillMaxSize()) {
             // Weighted, so it only gets the height that the rest does not need.
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -232,7 +235,7 @@ private fun PlayArea(table: TableState, opening: Remark?, hasCoach: Boolean, mod
                 }
             }
             if (table.scene == Scene.PLAY) LaidCards(table.laid, table.count, isShort)
-            Box(Modifier.verticalScroll(rememberScrollState())) {
+            Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
                 // Two lines are set aside for the log, so that the table does not jump about.
                 Remarks(table, opening, isShort) { Log(table.log, if (isShort) Modifier else Modifier.heightIn(min = 40.dp)) }
             }

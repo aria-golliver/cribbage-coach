@@ -326,6 +326,15 @@ class GameSessionTest {
         assertEquals(2, sitting.table.game.counted)
     }
 
+    @Test
+    fun `the first hand to count comes up together with the question`() = runTest {
+        val beforeLastCard = Hand.twentyOne.copy(hands = PerSeat(cardsOf("2S 3H 5D"), cardsOf("7C 9D")))
+        val sitting = Sitting(this, SavedGame(beforeLastCard), Settings(countOwnHands = true))
+        sitting.choose("5D")
+        while (sitting.table.scene == Scene.PLAY) advanceTimeBy(50)
+        assertTrue(sitting.table.asksForCount)
+    }
+
     /** Presses a button, and then quickly the [next] one that comes up in its place. */
     private fun Sitting.pressTwice(
         test: TestScope,

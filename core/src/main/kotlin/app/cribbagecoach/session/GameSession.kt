@@ -175,7 +175,11 @@ class GameSession(
         seenNotes = seenNotes + note.id
         record.noteSeen(note.id)
         _table.update { it.copy(note = null) }
-        work = scope.launch { carryOn() }
+        work = scope.launch {
+            // The button that counts the first hand is where "Got it" was.
+            if (game.phase == Phase.SHOW && game.counted == 0) delay(SECOND_TAP)
+            carryOn()
+        }
     }
 
     private fun select(cards: List<Card>) {
@@ -278,8 +282,8 @@ class GameSession(
 
     /** Lets the computer play until the player has something to do or to read. */
     private suspend fun carryOn() {
-        // The cut, the hands and the final score are there to be looked at.
-        if (game.dealCut != null || game.phase == Phase.SHOW || game.winner != null) delay(SECOND_TAP)
+        // The cut, a count and the final score are there to be looked at.
+        if (game.dealCut != null || game.lastCounted != null || game.winner != null) delay(SECOND_TAP)
         while (true) {
             if (showNote()) return
             val move = computerMove() ?: break

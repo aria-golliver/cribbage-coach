@@ -118,7 +118,7 @@ fun ClosingGameScreen(
     val opening = Remark(
         CLOSING_GAME,
         if (game.saved.game.phase == Phase.CUT_FOR_DEAL) {
-            "This is a whole game, but it will not last long. You each need 11 points."
+            "This is a short game: you each need 11 points."
         } else {
             "Before you toss, work out who counts first and what each of you needs."
         },
@@ -167,7 +167,9 @@ fun OutcomeScreen(hand: LastHand, game: LevelGame, onAgain: () -> Unit, onNext: 
             Paper {
                 PaperText("Games you would win in 100", style = MaterialTheme.typography.titleMedium)
                 PaperText("With these six cards, and all the others shuffled again each time.")
-                for (each in odds) OddsBar(each, isBest = each == odds.first(), isYours = each.toss == toss.cards.toSet())
+                for (each in odds) {
+                    OddsBar(each, isBest = each == odds.first(), isYours = each.toss == toss.cards.toSet())
+                }
             }
         }
         Row(Modifier.padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {

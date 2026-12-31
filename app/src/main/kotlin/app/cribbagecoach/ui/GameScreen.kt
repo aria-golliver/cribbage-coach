@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -46,7 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cribbagecoach.R
 import app.cribbagecoach.coach.GuideNote
@@ -126,7 +126,8 @@ fun GameScreen(
 @Composable
 private fun Header(table: TableState, onScoring: () -> Unit, onSettings: (() -> Unit)?, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(4.dp),
+        // In front of the board, where the points come from.
+        Modifier.zIndex(1f).fillMaxWidth().padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -142,29 +143,26 @@ private fun Header(table: TableState, onScoring: () -> Unit, onSettings: (() -> 
 private fun ScoreChip(name: String, dealing: String, seat: Seat, table: TableState, modifier: Modifier) {
     val score = table.game.scores[seat]
     val isDealer = table.scene != Scene.CUT_FOR_DEAL && table.game.dealer == seat
-    Box(modifier) {
-        Column(
-            Modifier.fillMaxWidth().clearAndSetSemantics {
-                contentDescription = "$name, $score points" + if (isDealer) ", dealer" else ""
-            },
+    Column(
+        modifier.clearAndSetSemantics {
+            contentDescription = "$name, ${inPoints(score)}" + if (isDealer) ", dealer" else ""
+        },
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(10.dp).background(Palette.peg(seat), CircleShape))
-                OneLine("$score", MaterialTheme.typography.titleLarge)
-            }
-            OneLine(if (isDealer) dealing else name, MaterialTheme.typography.labelMedium, Palette.onTableSoft)
+            Box(Modifier.size(10.dp).background(Palette.peg(seat), CircleShape))
+            OneLine("$score", MaterialTheme.typography.titleLarge)
         }
-        table.flash?.takeIf { it.seat == seat }?.let {
-            key(it.id) { Flash(it, Modifier.align(Alignment.TopCenter)) }
+        Box {
+            OneLine(if (isDealer) dealing else name, MaterialTheme.typography.labelMedium, Palette.onTableSoft)
+            table.flash?.takeIf { it.seat == seat }?.let { key(it.id) { Flash(it, Modifier.matchParentSize()) } }
         }
     }
 }
 
-
-/** Points floating up from the score they were added to. */
+/** Points floating up from the board to just below the score they were added to. */
 @Composable
 private fun Flash(flash: ScoreFlash, modifier: Modifier) {
     val progress = remember { Animatable(0f) }
@@ -173,10 +171,10 @@ private fun Flash(flash: ScoreFlash, modifier: Modifier) {
     Text(
         "+${flash.points}",
         modifier
-            .clearAndSetSemantics {}
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
             .graphicsLayer {
                 alpha = (2f - 2f * progress.value).coerceAtMost(1f)
-                translationY = -10.dp.toPx() * progress.value
+                translationY = 10.dp.toPx() * (1f - progress.value)
             }
             .background(Palette.peg(flash.seat), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp),
@@ -405,7 +403,7 @@ private fun Result(game: GameState, modifier: Modifier = Modifier) {
     }
 }
 
-/** What has just happened. Older lines fade so the newest reads first. */
+/** What has just happened. The line before is a little softer, so that the newest reads first. */
 @Composable
 private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
     Column(
@@ -416,8 +414,8 @@ private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
             val isNewest = i == lines.takeLast(2).lastIndex
             TableText(
                 line,
-                Modifier.alpha(if (isNewest) 1f else 0.7f),
                 style = MaterialTheme.typography.bodyMedium,
+                color = if (isNewest) Palette.onTable else Palette.onTableSoft,
             )
         }
     }

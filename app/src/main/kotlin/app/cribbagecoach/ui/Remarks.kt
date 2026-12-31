@@ -52,7 +52,7 @@ fun Remarks(table: TableState, opening: Remark?, isShort: Boolean, log: @Composa
         occasion = remark,
         width = if (isShort) 48.dp else 64.dp,
         beside = log,
-        paper = Modifier.announced().then(if (isOpen) Modifier else unfold),
+        paper = if (isOpen) Modifier else unfold,
     ) {
         val said = remark ?: return@CoachSays
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -70,4 +70,5 @@ fun Remarks(table: TableState, opening: Remark?, isShort: Boolean, log: @Composa
         }
         if (isOpen) PaperText(said.text)
     }
+    Announcement(current?.run { if (isOpen) "$title. $text" else title }.orEmpty())
 }

@@ -3,6 +3,7 @@ package app.cribbagecoach.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
@@ -63,6 +65,16 @@ fun inPoints(n: Int): String = if (n == 1) "1 point" else "$n points"
 
 /** Has a screen reader read this out as soon as it changes. */
 fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
+
+/**
+ * Has a screen reader say each new [text] once. It stands apart from what is on the screen, because a part of the
+ * screen that is [announced] is read out again whenever anything in it moves. Put it after everything else in a box:
+ * a screen reader knows nothing of what is covered.
+ */
+@Composable
+fun Announcement(text: String) {
+    Box(Modifier.size(1.dp).announced().semantics { contentDescription = text })
+}
 
 /** Text on the table that may name cards. */
 @Composable

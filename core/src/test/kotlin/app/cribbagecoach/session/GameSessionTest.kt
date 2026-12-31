@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 
@@ -281,6 +282,17 @@ class GameSessionTest {
         assertFalse(sitting.table.isStored, "A new game can already take its place")
         sitting.settle()
         assertTrue(sitting.table.isStored)
+    }
+
+    @Test
+    fun `the news is only what the last move led to`() = runTest {
+        val sitting = Sitting(this, SavedGame(Hand.twentyOne), Settings(coach = false))
+        sitting.choose("5D")
+        runCurrent()
+        assertEquals(listOf("You play ${Card.parse("5D")}."), sitting.table.news)
+        advanceTimeBy(1_000)
+        assertEquals(listOf("The computer says \"go\".", "You peg 1 for the go."), sitting.table.news)
+        assertEquals(3, sitting.table.log.size)
     }
 
     @Test

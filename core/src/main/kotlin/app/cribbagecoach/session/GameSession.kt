@@ -138,8 +138,8 @@ class GameSession(
     /** Puts everything back as it was before a costly move, so that the player can choose again. */
     fun takeBack() {
         if (!_table.value.canTakeBack) return
-        // Without the flash, or the points of an earlier move would show up once more.
-        _table.value = before.copy(selected = emptyList(), flash = null)
+        // Without the flash and the news, or an earlier move would seem to happen once more.
+        _table.value = before.copy(selected = emptyList(), flash = null, news = emptyList())
         offerChoices()
     }
 
@@ -239,6 +239,7 @@ class GameSession(
     /** Puts a move on the table, and returns the position it leads to. */
     private fun show(action: GameAction): GameState {
         val step = engine.apply(game, action)
+        val news = Narrator.describe(step.events)
         val played = step.events.filterIsInstance<GameEvent.CardPlayed>().map { PlayedCard(it.seat, it.card) }
         val inPlay = action is GameAction.PlayCard || action is GameAction.SayGo
         _table.update {
@@ -251,7 +252,8 @@ class GameSession(
                 canChoose = false,
                 asksForCount = false,
                 canAskForHint = false,
-                log = (it.log + Narrator.describe(step.events)).takeLast(LOG_LINES),
+                log = (it.log + news).takeLast(LOG_LINES),
+                news = news,
                 flash = flashFor(step.events, it.flash) ?: it.flash,
             )
         }

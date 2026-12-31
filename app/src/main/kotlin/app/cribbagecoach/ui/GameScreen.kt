@@ -120,6 +120,7 @@ fun GameScreen(
         // Out of the way of the cards that it is about.
         val place = if (counting) Alignment.BottomCenter else Alignment.TopCenter
         table.note?.let { Note(it, place, session::dismissNote) }
+        Announcement(table.news.joinToString(" "))
     }
 }
 
@@ -406,10 +407,7 @@ private fun Result(game: GameState, modifier: Modifier = Modifier) {
 /** What has just happened. The line before is a little softer, so that the newest reads first. */
 @Composable
 private fun Log(lines: List<String>, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().announced(),
-        verticalArrangement = Arrangement.Bottom,
-    ) {
+    Column(modifier.fillMaxWidth(), Arrangement.Bottom) {
         lines.takeLast(2).forEachIndexed { i, line ->
             val isNewest = i == lines.takeLast(2).lastIndex
             TableText(

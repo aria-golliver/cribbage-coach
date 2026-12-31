@@ -65,6 +65,8 @@ data class TableState(
     val ownCount: OwnCount? = null,
     /** What has just happened, newest last. */
     val log: List<String> = emptyList(),
+    /** What the last move alone added to the [log], for a screen reader. */
+    val news: List<String> = emptyList(),
     val flash: ScoreFlash? = null,
     val canAskForHint: Boolean = false,
     val hint: Advice? = null,

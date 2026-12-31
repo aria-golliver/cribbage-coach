@@ -162,7 +162,9 @@ class AppViewModel(private val store: Store) : ViewModel() {
     val hasClosingGame: Boolean get() = levelGame != null || store.closingGame != null
 
     /** Goes on with the closing game if it has begun. Once it is over, it is kept with the player's other games. */
-    fun startClosingGame() =
+    fun startClosingGame() {
+        // It can end while the player is not looking, and then the end is still there to be seen.
+        if (levelGame?.let { it.id == LevelGame.CLOSING && !it.isPutAway } == true) return
         startLevel(LevelGame.CLOSING, store.closingGame ?: SavedGame(Endgame.closingGame())) {
             val isOver = it.game.phase == Phase.GAME_OVER
             if (isOver) {
@@ -171,6 +173,7 @@ class AppViewModel(private val store: Store) : ViewModel() {
             }
             store.closingGame = it.takeUnless { isOver }
         }
+    }
 
     /** Always against the same computer and with the coach, whatever the settings say. */
     private fun startLevel(id: String, game: SavedGame, onMove: (SavedGame) -> Unit) {
@@ -237,7 +240,7 @@ class LevelGame(val id: String, val session: GameSession, saved: State<SavedGame
     /** The game as of the last move. */
     val saved: SavedGame by saved
 
-    /** Whether the player has seen enough of the table and wants to know how it went. */
+    /** Whether the player has seen how it ended, and is done with the table. */
     var isPutAway by mutableStateOf(false)
 
     /** The toss that was not taken back, or null if there has not been one. */

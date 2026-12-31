@@ -185,6 +185,9 @@ private fun Screen(
                 // Back after the app was closed in the background.
                 LaunchedEffect(Unit) { model.startClosingGame() }
             } else {
+                DisposableEffect(game) {
+                    onDispose { if (game.session.table.value.game.winner != null) game.isPutAway = true }
+                }
                 ClosingGameScreen(
                     game,
                     onReview = lookBack,

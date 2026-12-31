@@ -151,13 +151,13 @@ class AppFlowTest {
         val said = listen()
         card(one).performClick()
         button("Check").performClick()
-        compose.onNodeWithText("Not that one").assertExists()
+        compose.onNodeWithText("That wasn't it").assertExists()
         // If the reply went away now, the cards could move away from under the next tap.
         card(another).performClick()
-        compose.onNodeWithText("Not that one").assertExists()
+        compose.onNodeWithText("That wasn't it").assertExists()
         card(one).performClick()
         button("Check").performClick()
-        compose.waitUntil(TIMEOUT) { said.count { it == "Not that one" } == 2 }
+        compose.waitUntil(TIMEOUT) { said.count { it == "That wasn't it" } == 2 }
     }
 
     /** What a screen reader is told from now on. */

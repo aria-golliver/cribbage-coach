@@ -168,6 +168,9 @@ private fun StepBody(step: LessonStep, onSolved: () -> Unit) {
     }
 }
 
+/** Stays up while the player chooses again, so it must not sound as if it were about the new choice. */
+private const val MISSED = "That wasn't it"
+
 /**
  * How an answer went. It comes into view by itself, and again for each new [occasion]. A wrong answer that can still
  * be put right gets something to think about.
@@ -254,7 +257,7 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
             if (missed.isNotEmpty()) {
                 val isRepeat = step.answers.indexOf(missed.toSet()) in found
                 Reply(
-                    if (isRepeat) "Already found" else "Not that one",
+                    if (isRepeat) "Already found" else MISSED,
                     if (isRepeat) "You have that one. Look for a different set." else step.hint,
                     isRight = false,
                     Mood.THINKING,
@@ -381,7 +384,7 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
                 }
             }
             // Below the buttons, so that they stay where they are.
-            if (missed != null) Reply("Try another", step.hint, isRight = false, Mood.THINKING, occasion = missed)
+            if (missed != null) Reply(MISSED, step.hint, isRight = false, Mood.THINKING, occasion = missed)
         }
         selected in step.answers -> Reply("Good play", step.explanation, isRight = true)
         else -> Reply("This is the one", step.explanation, isRight = true, Mood.HAPPY)

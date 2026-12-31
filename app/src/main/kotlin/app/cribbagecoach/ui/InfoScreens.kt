@@ -111,7 +111,7 @@ fun ScoringScreen(onClose: () -> Unit) {
                 "Third of a kind in a row" to "6",
                 "Fourth of a kind in a row" to "12",
                 "Finishing a run of 3 or more" to "1 a card",
-                "Last to play before the count restarts" to "1",
+                "Go or last card: the last one laid, unless it makes 31" to "1",
                 "Heels: the starter is a jack" to "2 to the dealer",
             ),
         )

@@ -193,6 +193,31 @@ class PracticeTest {
     }
 
     @Test
+    fun `the mistakes of a game are asked until each has been right that day`() {
+        val game = listOf(1, 2, 3).map { Question(position(it), isFromGame = true) }
+        fun assertAsked(expected: List<Int>, practice: Practice, day: Long) =
+            assertEquals(expected.map(::position), practice.startOwn(day, game).own?.questions?.map { it.view })
+
+        val first = afterMistakes(1, 2, 3).answer(1, right, MONDAY).answer(2, wrong, MONDAY)
+        assertAsked(listOf(2, 3), first, MONDAY)
+        assertAsked(listOf(1, 2, 3), first, MONDAY + 1)
+
+        // The first is right for the second time, and with that it is learned.
+        val second = first.answer(1, right, MONDAY + 1).answer(3, right, MONDAY + 1)
+        assertEquals(listOf(position(2), position(3)), second.mistakes.map { it.question.view })
+        assertAsked(listOf(2), second, MONDAY + 1)
+        assertAsked(listOf(1, 2, 3), second, MONDAY + 2)
+
+        assertAsked(listOf(1, 2, 3), second.answer(2, right, MONDAY + 1), MONDAY + 1)
+        assertAsked(listOf(1, 2), second.answered(game.first(), wrong, MONDAY + 1), MONDAY + 1)
+
+        // Only the costliest are kept, so the mistakes of a game need not be among them.
+        val unknown = Practice().answered(game.first(), right, MONDAY)
+        assertAsked(listOf(2, 3), unknown, MONDAY)
+        assertAsked(listOf(1, 2, 3), unknown, MONDAY + 1)
+    }
+
+    @Test
     fun `the player is told how many mistakes are due, or else that they come back`() {
         val said = mapOf(
             OwnMistakes(due = 3, resting = 11) to "3 choices to get right.",

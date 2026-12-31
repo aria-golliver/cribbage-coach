@@ -37,6 +37,8 @@ data class Mistake(
 data class Practice(
     /** What is still to be learned, costliest first. */
     val mistakes: List<Mistake> = emptyList(),
+    /** What was right on the last day that anything was, and needs no more practice. */
+    val learned: List<Mistake> = emptyList(),
     /** The five that were started last. If that was yesterday, they can still be finished. */
     val five: Round? = null,
     /** The round of the player's own mistakes that was started last. */
@@ -57,10 +59,17 @@ data class Practice(
     }
 
     /** Starts a round of the player's own mistakes that are due. */
-    fun startOwn(today: Long): Practice = startOwn(today, due(today))
+    fun startOwn(today: Long): Practice = copy(own = Round(today, due(today)))
 
-    /** Starts a round of some of the player's own mistakes. */
-    fun startOwn(today: Long, questions: List<Question>): Practice = copy(own = Round(today, questions))
+    /** Starts a round of the mistakes from one game. What was right today is left out, unless that is all of them. */
+    fun startOwn(today: Long, questions: List<Question>): Practice {
+        val left = questions.filterNot { wasRight(it, today) }
+        return copy(own = Round(today, left.ifEmpty { questions }))
+    }
+
+    /** Whether [question] was right the last time, if that was today. */
+    private fun wasRight(question: Question, today: Long): Boolean =
+        (mistakes + learned).find { it.isAbout(question.view) }?.rightOn == today
 
     private fun due(today: Long): List<Question> = mistakes.filter { it.dueOn <= today }.map { it.question }
 
@@ -96,14 +105,14 @@ data class Practice(
     }
 
     private fun gotRight(question: Question, today: Long): Practice {
-        val after = mistakes.mapNotNull {
-            when {
-                !it.isAbout(question.view) || it.rightOn == today -> it
-                it.rightOn == null -> it.copy(dueOn = today + REST_DAYS, rightOn = today)
-                else -> null
-            }
+        if (wasRight(question, today)) return this
+        val mistake = mistakes.find { it.isAbout(question.view) } ?: Mistake(question, cost = 0.0, dueOn = today)
+        val right = mistake.copy(dueOn = today + REST_DAYS, rightOn = today)
+        return if (mistake in mistakes && mistake.rightOn == null) {
+            copy(mistakes = mistakes.map { if (it == mistake) right else it })
+        } else {
+            copy(mistakes = mistakes - mistake, learned = learned.filter { it.rightOn == today } + right)
         }
-        return copy(mistakes = after)
     }
 }
 

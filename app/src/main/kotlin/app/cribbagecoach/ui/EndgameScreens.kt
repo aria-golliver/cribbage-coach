@@ -28,11 +28,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.LevelGame
 import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.coach.costliest
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.lessons.TossOdds
-import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.rules.Phase
+import app.cribbagecoach.rules.Seat
 import app.cribbagecoach.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,7 +60,8 @@ fun EndgameScreen(
                 CoachSays(Mood.HAPPY, Modifier.padding(bottom = 8.dp)) {
                     PaperText(
                         "Near 121, it matters less how many points you get than who gets there first. " +
-                            "Each of these is the last hand of a game, and one toss gives you the best chance to win it.",
+                            "The first four are the last hand of a game, and in each, one toss gives you the best " +
+                            "chance to win it.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -133,11 +135,15 @@ fun ClosingGameScreen(
     }
 }
 
-/** What there was to learn from a last hand, and how much the toss had to do with it. */
+/** What there was to learn from a last hand, where it was lost, and how much the toss had to do with it. */
 @Composable
 fun OutcomeScreen(hand: LastHand, game: LevelGame, onAgain: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
     val end = game.saved.game
+    val choices = game.saved.choices
     val toss = game.toss ?: return
+    // After a good toss, a hand can still be lost in the play.
+    val slip = choices.costliest().firstOrNull()
+        .takeIf { end.winner != Seat.YOU && toss.feedback.verdict != Verdict.COSTLY }
     val odds by produceState(emptyList<TossOdds>()) {
         value = withContext(Dispatchers.Default) { hand.odds(toss.cards.toSet()) }
     }
@@ -155,19 +161,22 @@ fun OutcomeScreen(hand: LastHand, game: LevelGame, onAgain: () -> Unit, onNext: 
                 },
                 beside = { Text(hand.ending(end), style = MaterialTheme.typography.titleLarge) },
             ) { PaperText(hand.takeaway, style = MaterialTheme.typography.bodyLarge) }
+            if (slip != null) LookBack("What cost you the most", slip)
+            Heading("Your toss")
             Position(toss.view, markOf = { toss.feedback.markOf(it, toss.cards) })
             Paper {
-                PaperText("Games won in 100", style = MaterialTheme.typography.titleMedium)
+                PaperText("Games you would win in 100", style = MaterialTheme.typography.titleMedium)
+                PaperText("With these six cards, and all the others shuffled again each time.")
                 for (each in odds) OddsBar(each, isBest = each == odds.first(), isYours = each.toss == toss.cards.toSet())
             }
         }
         Row(Modifier.padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
-            if (toss.feedback.verdict == Verdict.COSTLY) {
-                SideButton("Next", onNext)
-                MainButton("Try again", onAgain, Modifier.weight(1f))
-            } else {
+            if (hand.isDone(end, choices)) {
                 SideButton("Try again", onAgain)
                 MainButton("Next", onNext, Modifier.weight(1f))
+            } else {
+                SideButton("Next", onNext)
+                MainButton("Try again", onAgain, Modifier.weight(1f))
             }
         }
     }

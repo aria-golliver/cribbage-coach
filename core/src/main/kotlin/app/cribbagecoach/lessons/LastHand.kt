@@ -1,7 +1,9 @@
 package app.cribbagecoach.lessons
 
 import app.cribbagecoach.ai.WinAnalyzer
+import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Guide
+import app.cribbagecoach.coach.costliest
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.GameEngine
 import app.cribbagecoach.rules.GameState
@@ -37,6 +39,10 @@ class LastHand(
     /** Whether somebody has won, or everything has been counted and nobody has. */
     fun isOver(game: GameState): Boolean =
         game.winner != null || game.phase == Phase.SHOW && game.nextCount == null
+
+    /** Whether there is nothing left to try again: you won, or you lost without a costly choice. */
+    fun isDone(game: GameState, choices: List<Choice>): Boolean =
+        game.winner == Seat.YOU || choices.costliest().isEmpty()
 
     /** How it turned out, with your score first. */
     fun ending(game: GameState): String {

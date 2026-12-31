@@ -154,7 +154,9 @@ class AppViewModel(private val store: Store) : ViewModel() {
     suspend fun readPastGames(): List<GameRecord> =
         withContext(Dispatchers.IO) { store.pastGames.mapNotNull(store::pastGame) }
 
-    fun startLastHand(hand: LastHand) = startLevel(hand.id, SavedGame(hand.start)) {}
+    fun startLastHand(hand: LastHand) = startLevel(hand.id, SavedGame(hand.start)) {
+        if (hand.isOver(it.game) && hand.isDone(it.game, it.choices)) finishLesson(hand.id)
+    }
 
     /** Whether there is a closing game to go back to. */
     val hasClosingGame: Boolean get() = levelGame != null || store.closingGame != null

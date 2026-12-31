@@ -2,6 +2,7 @@ package app.cribbagecoach.review
 
 import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.coach.Verdict
+import app.cribbagecoach.coach.costliest
 import app.cribbagecoach.rules.PerSeat
 import app.cribbagecoach.rules.Seat
 import kotlinx.serialization.Serializable
@@ -33,10 +34,7 @@ data class GameRecord(
     val asGoodAsAny: Int get() = stood.count { it.feedback.verdict == Verdict.BEST }
 
     /** The ones to look at again, costliest first. Empty if nothing costly stood. */
-    val costliest: List<Choice>
-        get() = stood.filter { it.feedback.verdict == Verdict.COSTLY }
-            .sortedByDescending { it.feedback.cost }
-            .take(LOOK_AT_AGAIN)
+    val costliest: List<Choice> get() = choices.costliest().take(LOOK_AT_AGAIN)
 
     /** What to practice on: every position with a costly choice, even one that was taken back. */
     val mistakes: List<Question>

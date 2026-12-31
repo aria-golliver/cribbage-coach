@@ -20,3 +20,7 @@ data class Choice(
     /** The player took this move back and made another. */
     val takenBack: Boolean = false,
 )
+
+/** The costly ones that the player let stand, costliest first. */
+fun List<Choice>.costliest(): List<Choice> =
+    filter { !it.takenBack && it.feedback.verdict == Verdict.COSTLY }.sortedByDescending { it.feedback.cost }

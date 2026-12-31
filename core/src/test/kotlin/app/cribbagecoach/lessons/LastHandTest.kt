@@ -9,6 +9,7 @@ import app.cribbagecoach.coach.Players
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.coach.computerPlayers
 import app.cribbagecoach.coach.stepsFrom
+import app.cribbagecoach.review.choice
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.GameEngine
@@ -25,6 +26,7 @@ import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -110,6 +112,17 @@ class LastHandTest {
         assertNull(end.winner)
         assertTrue(sure.isOver(end))
         assertEquals("Nobody has won yet, ${end.scores.you} to ${end.scores.computer}", sure.ending(end))
+    }
+
+    @Test
+    fun `a hand is done once it is won, or lost without a costly choice`() {
+        val hand = Endgame.hands.first()
+        val won = play(hand, hand.best, HintFollower.play)
+        val lost = play(hand, hand.tempting, HintFollower.play)
+        val slip = choice(1, Verdict.COSTLY)
+        assertTrue(hand.isDone(won, listOf(slip)))
+        assertFalse(hand.isDone(lost, listOf(choice(2, Verdict.BEST), slip)))
+        assertTrue(hand.isDone(lost, listOf(choice(2, Verdict.FINE), slip.copy(takenBack = true))))
     }
 
     @Test

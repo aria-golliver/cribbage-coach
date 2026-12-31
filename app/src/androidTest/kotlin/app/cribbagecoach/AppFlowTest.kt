@@ -45,6 +45,7 @@ import app.cribbagecoach.rules.cardsOf
 import app.cribbagecoach.session.SavedGame
 import java.io.File
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -208,7 +209,6 @@ class AppFlowTest {
         }
     }
 
-    /** All that Android keeps when it closes an app in the background is which page was open and how far down it was. */
     @Test
     fun theClosingGameStaysFinishedAfterAndroidHasClosedTheApp() {
         close()
@@ -224,6 +224,7 @@ class AppFlowTest {
         compose.onNode(hasText("A close finish") and hasContentDescription("Finished")).assertExists()
     }
 
+    /** All that Android keeps when it closes an app in the background is which page was open and how far down it was. */
     private fun closeInTheBackground() {
         app.onActivity { it.viewModelStore.clear() }
         app.recreate()
@@ -322,6 +323,7 @@ class AppFlowTest {
         for (c in hand.best) card(c).performClick()
         pressMain()
         playUntil(hasText("How it went"))
+        assertTrue(hand.id in Store(preferences, context.filesDir).finishedLessons)
         button("How it went").performClick()
         compose.onNodeWithText(hand.takeaway).assertExists()
         waitFor(hasText("(yours)", substring = true))

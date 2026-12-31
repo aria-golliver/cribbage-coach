@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.cribbagecoach.AppViewModel
-import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.lessons.Endgame
 import app.cribbagecoach.lessons.LastHand
 import app.cribbagecoach.lessons.Lessons
@@ -278,11 +277,13 @@ private fun LastHandRoute(
     if (game == null) {
         LaunchedEffect(Unit) { model.startLastHand(hand) }
     } else if (!game.isPutAway) {
-        val putAway = {
-            if (game.toss?.feedback?.verdict != Verdict.COSTLY) model.finishLesson(hand.id)
-            game.isPutAway = true
-        }
-        LastHandScreen(hand, game, onOver = putAway, onScoring = { open(Route.SCORING) }, onClose = back)
+        LastHandScreen(
+            hand,
+            game,
+            onOver = { game.isPutAway = true },
+            onScoring = { open(Route.SCORING) },
+            onClose = back,
+        )
     } else {
         val goOn = {
             val next = Endgame.hands.getOrNull(Endgame.hands.indexOf(hand) + 1)

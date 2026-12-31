@@ -19,8 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.coach.Choice
 import app.cribbagecoach.review.GameRecord
@@ -40,7 +38,7 @@ fun ReviewScreen(game: GameRecord, onPractice: () -> Unit, onClose: () -> Unit) 
                 if (costliest.isEmpty()) Mood.CHEERING else Mood.HAPPY,
                 beside = { Text(game.result(), style = MaterialTheme.typography.titleLarge) },
             ) { PaperText(game.summary(), style = MaterialTheme.typography.bodyLarge) }
-            for (choice in costliest) LookBack(choice)
+            for (choice in costliest) LookBack("Hand ${choice.hand}", choice)
         }
         if (game.mistakes.isNotEmpty()) {
             Box(Modifier.padding(16.dp, 8.dp)) {
@@ -62,13 +60,9 @@ fun UnreadableGame() {
 
 /** One choice again: the table as it was, what was chosen, and what the coach made of it. */
 @Composable
-private fun LookBack(choice: Choice) {
+fun LookBack(title: String, choice: Choice) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            "Hand ${choice.hand}",
-            Modifier.padding(top = 8.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-        )
+        Heading(title)
         Circumstances(choice.view)
         Position(choice.view, markOf = { choice.feedback.markOf(it, choice.cards) })
         Paper {

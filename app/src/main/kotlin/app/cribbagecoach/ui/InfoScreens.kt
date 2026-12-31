@@ -20,8 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.cribbagecoach.ai.Level
 import app.cribbagecoach.session.Settings
@@ -124,15 +122,6 @@ fun ScoringScreen(onClose: () -> Unit) {
             listOf("Ace" to "1", "2 to 10" to "Face value", "Jack, queen, king" to "10"),
         )
     }
-}
-
-@Composable
-private fun Heading(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier.padding(top = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleLarge,
-    )
 }
 
 @Composable

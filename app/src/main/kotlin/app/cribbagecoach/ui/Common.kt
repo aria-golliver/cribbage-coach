@@ -148,6 +148,16 @@ fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
     IconButton(onClick) { Icon(painterResource(icon), label, tint = Palette.onTable) }
 }
 
+/** The title of a part of a page. */
+@Composable
+fun Heading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.padding(top = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+    )
+}
+
 @Composable
 fun MainButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(

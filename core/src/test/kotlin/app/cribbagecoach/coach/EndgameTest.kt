@@ -134,7 +134,7 @@ class EndgameTest {
         assertCostly(
             answerAt(119, 118, "AS 3C 3S 6S", starter = "4S", lead = "2S"), "AS",
             "The computer needs 3 and counts first, so your best chance is to peg 2 in the play. " +
-                "A 3 on A♠ could win the game for the computer, and nothing on 6♠ could. " +
+                "A 3 on A♠ would win the computer the game right away, and nothing on 6♠ would. " +
                 "A♠ wins about 15 fewer games in 100.",
         )
     }

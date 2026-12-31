@@ -231,16 +231,18 @@ class PlayClaimsTest {
             isReply(cardsIn(named).single(), rank, worth, reason)
         }
 
-        spoken.claim("Nothing the computer could play on ($CARD) would win it the game") { (named) ->
+        spoken.claim("Nothing the computer could play on ($CARD) would win it the game right away") { (named) ->
             winners(cardsIn(named).single()).isEmpty() && view.playable.any { winners(it).isNotEmpty() }
         }
-        spoken.claim("Many cards on ($CARD) could win the game for") { (named) ->
+        spoken.claim("Many cards on ($CARD) (?:could win the game for|would win) the computer") { (named) ->
             winners(cardsIn(named).single()).size > 4
         }
-        spoken.claim("(?:Only a|A)(ny? [^.]*| [^.]*) on ($CARD) (?:could|would) win the") { (ranks, named) ->
+        spoken.claim(
+            "(?:Only a|A)(ny? [^.]*| [^.]*) on ($CARD) would win the computer the game right away",
+        ) { (ranks, named) ->
             winners(cardsIn(named).single()) == ranksIn(ranks)
         }
-        spoken.claim("could win the game for the computer, and nothing on ($CARD) could") { (named) ->
+        spoken.claim("would win the computer the game right away, and nothing on ($CARD) would") { (named) ->
             winners(cardsIn(named).single()).isEmpty()
         }
 

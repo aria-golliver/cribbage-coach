@@ -35,7 +35,7 @@ internal class PlayComparison(
     fun gameAtStake(): String? {
         if (yours.fatalReplies.isEmpty() || best.fatalReplies.isNotEmpty()) return null
         val winners = facts.winners(yours).capitalized()
-        return "$winners could win the game for the computer, and nothing on ${best.card} could."
+        return "$winners would win the computer the game right away, and nothing on ${best.card} would."
     }
 
     /** What the computer can do with this card that it could not do with the best one. */

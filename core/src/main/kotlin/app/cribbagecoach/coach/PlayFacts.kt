@@ -61,7 +61,7 @@ internal class PlayFacts(private val view: PlayerView, private val all: List<Car
         val replies = outlook.fatalReplies
         return when {
             all.all { it.fatalReplies.isEmpty() } -> null
-            replies.isEmpty() -> "Nothing the computer could play on ${outlook.card} would win it the game."
+            replies.isEmpty() -> "Nothing the computer could play on ${outlook.card} would win it the game right away."
             replies.size > SHORT_LIST -> "${winners(outlook).capitalized()} could win the game for the computer."
             // It says "only" because this speaks for the card, and "only any 10" would not be English.
             else -> "Only ${winners(outlook).replace("any", "a")} would win the computer the game right away."

@@ -13,7 +13,7 @@ internal val countingTo31 = Lesson(
             title = "Taking turns",
             text = paragraphs(
                 "After the starter is turned up, you play your four cards one at a time. The player who did not deal " +
-                    "goes first.",
+                    "goes first, which is called leading.",
                 "Each player lays a card and says the new total. This running total is called the count.",
             ),
             figure = Figure.Play(laid(Seat.YOU, "4C KD 8H"), caption = "The count goes 4, 14, 22."),

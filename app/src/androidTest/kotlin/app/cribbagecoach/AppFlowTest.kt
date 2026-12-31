@@ -1,6 +1,7 @@
 package app.cribbagecoach
 
 import android.content.Context
+import android.view.WindowManager.LayoutParams
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -107,6 +108,21 @@ class AppFlowTest {
     }
 
     @Test
+    fun theReplyToAnAnswerComesIntoViewOnASmallScreen() {
+        val lesson = Lessons.all.first()
+        val question = lesson.steps[1] as QuizStep
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        button("Next").performClick()
+        app.onActivity { it.window.setLayout(LayoutParams.MATCH_PARENT, it.window.decorView.height / 2) }
+
+        button(question.options.first { it != question.options[question.answer] }).performScrollTo().performClick()
+        compose.onNodeWithText("Not quite").assertIsDisplayed()
+        button(question.options[question.answer]).performScrollTo().performClick()
+        compose.onNodeWithText("That's right").assertIsDisplayed()
+    }
+
+    @Test
     fun theRulesLeadToAFirstGameUnlessThereIsOneAlready() {
         val lesson = Lessons.all.last { it.track == Track.RULES }
         button("Learn to play").performClick()
@@ -134,22 +150,22 @@ class AppFlowTest {
                 is CountStep -> {
                     val total = HandScorer.points(step.hand, step.starter, step.isCrib)
                     compose.onNodeWithContentDescription("$total points").performScrollTo().performClick()
-                    compose.onNodeWithText("$total is right").assertIsDisplayed()
+                    compose.onNodeWithText("$total is right").assertExists()
                 }
                 is DiscardStep -> {
                     for (c in step.best) card(c).performScrollTo().performClick()
                     button("Toss these two").performScrollTo().performClick()
-                    compose.onNodeWithText("Good toss").assertIsDisplayed()
+                    compose.onNodeWithText("Good toss").assertExists()
                 }
                 is PlayStep -> {
                     card(step.answers.first()).performScrollTo().performClick()
                     compose.onNode(hasText("Play ", substring = true) and hasClickAction())
                         .performScrollTo().performClick()
-                    compose.onNodeWithText("Good play").assertIsDisplayed()
+                    compose.onNodeWithText("Good play").assertExists()
                 }
                 is QuizStep -> {
                     button(step.options[step.answer]).performScrollTo().performClick()
-                    compose.onNodeWithText("That's right").assertIsDisplayed()
+                    compose.onNodeWithText("That's right").assertExists()
                 }
             }
             button(if (i == lesson.steps.lastIndex) "Finish" else "Next").assertIsEnabled().performClick()

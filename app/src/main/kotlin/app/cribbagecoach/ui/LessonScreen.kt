@@ -212,39 +212,42 @@ private fun Find(step: FindStep, onSolved: () -> Unit) {
         for (cards in found) TableText(cards.sortedWith(Card.ByRank).joinToString(" "))
     }
     when {
-        isSolved && isGivenAway -> {
+        !isSolved -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MainButton(
+                    "Check",
+                    onClick = {
+                        if (selected in step.answers && selected !in found) {
+                            found = found + listOf(selected)
+                            selected = emptySet()
+                            if (found.size == step.answers.size) onSolved()
+                        } else {
+                            isWrong = true
+                        }
+                    },
+                    enabled = selected.isNotEmpty(),
+                )
+                if (isWrong) {
+                    SideButton("Show me", {
+                        found = step.answers
+                        isGivenAway = true
+                        selected = emptySet()
+                        onSolved()
+                    })
+                }
+            }
+            // Below the buttons, so that they stay where they are.
+            if (isWrong && selected in found) {
+                Reply("Already found", "You have that one. Look for a different set.", isRight = false, Mood.THINKING)
+            } else if (isWrong) {
+                Reply("Not that one", step.hint, isRight = false, Mood.THINKING)
+            }
+        }
+        isGivenAway -> {
             val title = if (step.answers.size == 1) "Here it is" else "Here they are"
             Reply(title, step.success, isRight = true, Mood.HAPPY)
         }
-        isSolved -> Reply("That's it", step.success, isRight = true)
-        isWrong && selected in found ->
-            Reply("Already found", "You have that one. Look for a different set.", isRight = false, Mood.THINKING)
-        isWrong -> Reply("Not that one", step.hint, isRight = false, Mood.THINKING)
-    }
-    if (!isSolved) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MainButton(
-                "Check",
-                onClick = {
-                    if (selected in step.answers && selected !in found) {
-                        found = found + listOf(selected)
-                        selected = emptySet()
-                        if (found.size == step.answers.size) onSolved()
-                    } else {
-                        isWrong = true
-                    }
-                },
-                enabled = selected.isNotEmpty(),
-            )
-            if (isWrong) {
-                SideButton("Show me", {
-                    found = step.answers
-                    isGivenAway = true
-                    selected = emptySet()
-                    onSolved()
-                })
-            }
-        }
+        else -> Reply("That's it", step.success, isRight = true)
     }
 }
 
@@ -343,32 +346,36 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
         },
     )
     when {
-        isDone && selected in step.answers -> Reply("Good play", step.explanation, isRight = true)
-        isDone -> Reply("This is the one", step.explanation, isRight = true, Mood.HAPPY)
-        isWrong -> Reply("Try another", step.hint, isRight = false, Mood.THINKING)
-    }
-    if (!isDone) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MainButton(
-                selected?.let { "Play $it to make ${count + it.rank.value}" } ?: "Choose a card",
-                onClick = {
-                    if (selected in step.answers) {
+        !isDone -> {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MainButton(
+                    selected?.let { "Play $it to make ${count + it.rank.value}" } ?: "Choose a card",
+                    onClick = {
+                        if (selected in step.answers) {
+                            isDone = true
+                            onSolved()
+                        } else {
+                            isWrong = true
+                        }
+                    },
+                    enabled = selected != null,
+                )
+                if (isWrong) {
+                    SideButton("Show me", {
+                        selected = null
                         isDone = true
                         onSolved()
-                    } else {
-                        isWrong = true
-                    }
-                },
-                enabled = selected != null,
-            )
-            if (isWrong) {
-                SideButton("Show me", {
-                    selected = null
-                    isDone = true
-                    onSolved()
-                })
+                    })
+                }
             }
+            // Below the buttons, so that they stay where they are.
+            if (isWrong) Reply("Try another", step.hint, isRight = false, Mood.THINKING)
         }
+        selected in step.answers -> Reply("Good play", step.explanation, isRight = true)
+        else -> Reply("This is the one", step.explanation, isRight = true, Mood.HAPPY)
     }
 }
 

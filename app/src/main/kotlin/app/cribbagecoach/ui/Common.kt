@@ -145,14 +145,13 @@ fun MainButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun SideButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SideButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedButton(
         onClick,
         modifier.heightIn(min = 52.dp),
-        enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        border = BorderStroke(1.dp, if (enabled) Palette.onTableSoft else Palette.raised),
+        border = BorderStroke(1.dp, Palette.onTableSoft),
         colors = ButtonDefaults.outlinedButtonColors(
             // Keeps a patterned table from showing through behind the label.
             containerColor = Palette.table.copy(alpha = 0.7f),

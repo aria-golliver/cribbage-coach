@@ -90,8 +90,16 @@ private fun Progress(done: Float) = LinearProgressIndicator(
     trackColor = Palette.raised,
 )
 
+/** The end of a lesson. With [onGuidedGame], the thing to do now is to play a first game. */
 @Composable
-fun LessonDoneScreen(lesson: Lesson, next: String, onNext: () -> Unit, onClose: () -> Unit) {
+fun LessonDoneScreen(
+    lesson: Lesson,
+    next: String,
+    onNext: () -> Unit,
+    onGuidedGame: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
+    val full = Modifier.fillMaxWidth()
     Column(Modifier.fillMaxSize()) {
         TopBar(lesson.title, onClose)
         Progress(1f)
@@ -102,13 +110,18 @@ fun LessonDoneScreen(lesson: Lesson, next: String, onNext: () -> Unit, onClose: 
             Standing(Pose.CHEERING, 120.dp, Modifier.align(Alignment.CenterHorizontally))
             Text(
                 "Lesson done",
-                Modifier.fillMaxWidth(),
+                full,
                 style = MaterialTheme.typography.displaySmall,
                 textAlign = TextAlign.Center,
             )
-            TableText("You've finished \"${lesson.title}\".", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            MainButton("Next: $next", onNext, Modifier.fillMaxWidth())
-            SideButton("Back to all lessons", onClose, Modifier.fillMaxWidth())
+            TableText("You've finished \"${lesson.title}\".", full, textAlign = TextAlign.Center)
+            if (onGuidedGame == null) {
+                MainButton("Next: $next", onNext, full)
+            } else {
+                MainButton("Play with every step explained", onGuidedGame, full)
+                SideButton("Next: $next", onNext, full)
+            }
+            SideButton("Back to all lessons", onClose, full)
         }
     }
 }

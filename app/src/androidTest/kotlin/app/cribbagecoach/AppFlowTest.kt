@@ -33,6 +33,7 @@ import app.cribbagecoach.lessons.Lessons
 import app.cribbagecoach.lessons.PlayStep
 import app.cribbagecoach.lessons.QuizStep
 import app.cribbagecoach.lessons.ReadStep
+import app.cribbagecoach.lessons.Track
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.FullDeck
 import app.cribbagecoach.rules.HandScorer
@@ -93,6 +94,22 @@ class AppFlowTest {
         button("Back to all lessons").performClick()
         openFromList(lesson.title)
         compose.onNodeWithText(lesson.steps.first().title).assertExists()
+    }
+
+    @Test
+    fun theRulesLeadToAFirstGameUnlessThereIsOneAlready() {
+        val lesson = Lessons.all.last { it.track == Track.RULES }
+        button("Learn to play").performClick()
+        openFromList(lesson.title)
+        finish(lesson)
+        button("Play with every step explained").performClick()
+        waitFor(hasText("Choose two cards to toss"))
+        button("Got it").performClick()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        openFromList(lesson.title)
+        finish(lesson)
+        button("Play with every step explained").assertDoesNotExist()
     }
 
     private fun finish(lesson: Lesson) {

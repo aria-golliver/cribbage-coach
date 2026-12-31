@@ -45,6 +45,9 @@ class AppViewModel(private val store: Store) : ViewModel() {
     var finishedLessons by mutableStateOf(store.finishedLessons)
         private set
 
+    /** Someone is new until they have started a game, whatever lessons they have done. */
+    val isNewPlayer: Boolean get() = !hasGame && pastGames.isEmpty()
+
     /** Whether there is an unfinished game to go back to. */
     var hasGame by mutableStateOf(store.game != null)
         private set

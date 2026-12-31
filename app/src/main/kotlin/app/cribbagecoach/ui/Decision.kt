@@ -20,6 +20,8 @@ import app.cribbagecoach.coach.TossAverage
 import app.cribbagecoach.coach.Verdict
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.PlayerView
+import app.cribbagecoach.session.afterTap
+import app.cribbagecoach.session.layLabel
 import app.cribbagecoach.session.workOut
 import app.cribbagecoach.ui.theme.Palette
 import kotlinx.coroutines.CoroutineScope
@@ -68,14 +70,14 @@ class Decision(
     val action: String
         get() = when {
             view.isToss -> "Toss these two"
-            else -> selected.firstOrNull()?.let { "Play $it to make ${view.count + it.rank.value}" } ?: "Choose a card"
+            else -> selected.firstOrNull()?.let { layLabel(it, view.count) } ?: "Choose a card"
         }
 
     fun tap(card: Card) {
         if (isDecided) return
         selected = when {
-            card in selected -> selected - card
-            view.isToss -> selected.takeLast(1) + card
+            view.isToss -> selected.afterTap(card)
+            card in selected -> emptyList()
             else -> listOf(card)
         }
     }

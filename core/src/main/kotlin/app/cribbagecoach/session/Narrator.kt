@@ -63,10 +63,7 @@ internal object Narrator {
         Phase.PLAY -> when {
             game.mustSayGo(Seat.YOU) -> TableAction("Say \"go\"")
             selected.isEmpty() -> TableAction("Choose a card to play", enabled = false)
-            else -> {
-                val card = selected.single()
-                TableAction("Play $card to make ${(game.play?.count ?: 0) + card.rank.value}")
-            }
+            else -> TableAction(layLabel(selected.single(), game.play?.count ?: 0))
         }
         Phase.SHOW -> when (val turn = game.nextCount) {
             null -> TableAction("Deal the next hand")

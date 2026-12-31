@@ -108,7 +108,7 @@ class GameSession(
         if (isBusy || !table.canChoose) return
         val selected = table.selected
         when (table.scene) {
-            Scene.DISCARD -> select(if (card in selected) selected - card else selected.takeLast(1) + card)
+            Scene.DISCARD -> select(selected.afterTap(card))
             Scene.PLAY -> when (card) {
                 in selected -> act()
                 in game.playable(Seat.YOU) -> select(listOf(card))
@@ -360,12 +360,6 @@ class GameSession(
     private companion object {
         const val LOG_LINES = 4
         val CARRY_ON = TableAction("Carry on")
-
-        /**
-         * How long a button does nothing when it takes the place of one that was just pressed. Without this pause, a
-         * double tap would skip what the first tap has brought up, or answer a question before it can be read.
-         */
-        val SECOND_TAP = 400.milliseconds
 
         fun sceneOf(game: GameState): Scene = when (game.phase) {
             Phase.CUT_FOR_DEAL -> Scene.CUT_FOR_DEAL

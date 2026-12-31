@@ -46,6 +46,8 @@ import app.cribbagecoach.lessons.QuizStep
 import app.cribbagecoach.lessons.ReadStep
 import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
+import app.cribbagecoach.session.afterTap
+import app.cribbagecoach.session.layLabel
 import app.cribbagecoach.ui.theme.Palette
 
 /** A lesson from its step number [start]. [onStep] is told which step the player goes on to. */
@@ -302,9 +304,7 @@ private fun Discard(step: DiscardStep, onSolved: () -> Unit) {
                 else -> CardMark.NONE
             }
         },
-        onTap = { card ->
-            if (!isDone) selected = if (card in selected) selected - card else selected.takeLast(1) + card
-        },
+        onTap = { card -> if (!isDone) selected = selected.afterTap(card) },
     )
     if (isDone) {
         val isRight = selected.toSet() == step.best
@@ -360,7 +360,7 @@ private fun Play(step: PlayStep, onSolved: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MainButton(
-                    selected?.let { "Play $it to make ${count + it.rank.value}" } ?: "Choose a card",
+                    selected?.let { layLabel(it, count) } ?: "Choose a card",
                     onClick = {
                         if (selected in step.answers) {
                             isDone = true

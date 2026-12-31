@@ -36,8 +36,8 @@ import app.cribbagecoach.rules.Card
 import app.cribbagecoach.rules.HandScorer
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.cardsOf
+import app.cribbagecoach.session.SECOND_TAP
 import app.cribbagecoach.ui.theme.Palette
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -151,12 +151,6 @@ private fun DecisionDrill(title: String, nextPosition: () -> PlayerView, onClose
         ) { decision?.let { DecisionView(it) } }
     }
 }
-
-/**
- * How long a comment is up before the button goes on from it. Without this pause, a double tap on the button that
- * gives the answer would skip the comment.
- */
-private val SECOND_TAP = 400.milliseconds
 
 /** Answers the question and then, once the coach has had its say, goes on to the next. */
 @Composable

@@ -5,11 +5,21 @@ import app.cribbagecoach.rules.GAME_POINTS
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
 
-/** Finishes the hand in [view] as often as asked, each time with other cards for the opponent. */
-internal class Playout(private val view: PlayerView) {
+/**
+ * Finishes the hand in [view] as often as asked, each time with other cards for the opponent. With
+ * [mindsGo], players are wary of replies that would leave them with no card that fits. [PlayAnalyzer]
+ * does without that, or else the computer would play differently.
+ */
+internal class Playout(private val view: PlayerView, private val mindsGo: Boolean = false) {
     private val pile = Pile()
     private val me = Side()
     private val opponent = Side()
+
+    /** Whoever laid the last card. Before the lead that is the dealer, because the other player starts. */
+    private val laidLast = view.run {
+        val last = (finished.flatten() + sequence).lastOrNull()?.seat ?: if (isDealer) seat else seat.other
+        if (last == seat) me else opponent
+    }
 
     private val myHand = countByRank(view.hand)
     private val unseenByMe = countByRank(view.unseen)
@@ -41,12 +51,10 @@ internal class Playout(private val view: PlayerView) {
         playOn(last = me)
     }
 
-    /** Plays a hand from the lead, which whoever does not deal makes, until it or the game is over. */
-    fun runFromLead(opponentHand: IntArray) {
+    /** Lets both sides play on from the table as it is, until the hand or the game is over. */
+    fun run(opponentHand: IntArray) {
         reset(opponentHand)
-        val leader = if (view.isDealer) opponent else me
-        lay(choose(leader, otherThan(leader), alone = false), leader, otherThan(leader))
-        playOn(last = leader)
+        playOn(laidLast)
     }
 
     /** The card that the opponent would lay next if they had [opponentHand]. */
@@ -132,6 +140,8 @@ internal class Playout(private val view: PlayerView) {
     private fun prospects(order: Int, mover: Side, other: Side): Double {
         pile.lay(order)
         mover.hand[order]--
+        // From this count on none of the mover's other cards fits, which is a point for the other player.
+        val stuckFrom = if (mindsGo && mover.cards > 1) COUNT_LIMIT + 1 - ValueOf[mover.lowest()] else COUNT_LIMIT
         var risk = 0.0
         var answers = 0
         for (reply in 1 until ORDERS) {
@@ -139,7 +149,8 @@ internal class Playout(private val view: PlayerView) {
             val unseen = mover.unseen[reply]
             if (unseen == 0) continue
             answers += unseen
-            val points = pile.pointsFor(reply)
+            val go = if (pile.count + ValueOf[reply] in stuckFrom until COUNT_LIMIT) 1 else 0
+            val points = pile.pointsFor(reply) + go
             if (points == 0) continue
             val caution = if (reply == order && points >= PAIR_ROYAL) PAIR_CAUTION else 1.0
             risk += unseen * caution * (points - ANSWER_SHARE * bestAnswer(mover, reply))
@@ -202,10 +213,12 @@ private class Side {
         }
     }
 
-    fun canPlay(pile: Pile): Boolean {
-        if (cards == 0) return false
-        var lowest = 1
-        while (hand[lowest] == 0) lowest++
-        return pile.fits(lowest)
+    fun canPlay(pile: Pile): Boolean = cards > 0 && pile.fits(lowest())
+
+    /** The lowest rank in hand. There has to be a card left. */
+    fun lowest(): Int {
+        var order = 1
+        while (hand[order] == 0) order++
+        return order
     }
 }

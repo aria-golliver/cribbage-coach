@@ -21,6 +21,7 @@ import app.cribbagecoach.rules.Phase
 import app.cribbagecoach.rules.PlayerView
 import app.cribbagecoach.rules.Rank
 import app.cribbagecoach.rules.Seat
+import app.cribbagecoach.rules.cardsOf
 import app.cribbagecoach.rules.viewFor
 import kotlin.math.abs
 import kotlin.random.Random
@@ -63,12 +64,28 @@ class LastHandTest {
     fun `one toss is clearly best, though another is worth more on average`() = Endgame.hands.forEach { hand ->
         val chances = WinAnalyzer.tosses(hand.view).mapValues { it.value.win }
         val best = chances.getValue(hand.best)
-        val others = chances.filterKeys { ranks(it) != ranks(hand.best) }.values
+        val others = chances.filterKeys { ranks(it) != ranks(hand.best) && ranks(it) != nearlyAsGood[hand.id] }.values
         assertTrue(best - others.max() >= CLEAR_MARGIN, "${hand.id} leads by ${best - others.max()}")
         assertTrue(best - chances.getValue(hand.tempting) >= WIDE_MARGIN, hand.id)
 
         val mostPoints = DiscardAnalyzer.analyze(hand.view.hand, hand.view.isDealer).first()
         assertEquals(hand.tempting, mostPoints.toss.toSet(), hand.id)
+    }
+
+    @Test
+    fun `a toss that is nearly as good is not called a mistake`() {
+        val feedback = Coach.study(playFirst.view).feedback(cardsOf("5S 6D"))
+        assertEquals(Verdict.FINE, feedback.verdict)
+        assertEquals(nearlyAsGood[playFirst.id], ranks(setOfCards("5S 6D")))
+    }
+
+    /** When these hands were played out, a 6 won at least 11 games in 100 more than any other card. */
+    @Test
+    fun `after a poor toss the coach still knows the best lead`() {
+        for (toss in listOf("AS 4C", "4C 4D", "AS 5S")) {
+            val lead = playFrom(playFirst.start, setOfCards(toss), HintFollower.play).first { it.phase == Phase.PLAY }
+            assertEquals(Rank.SIX, HintFollower.play(lead.viewFor(Seat.YOU)).rank, toss)
+        }
     }
 
     @Test
@@ -154,14 +171,22 @@ class LastHandTest {
         assertTrue(abs(best - tempting - fewer) <= 3, "${hand.id}: $best and $tempting, but $words")
     }
 
-    /** The shares on the right are from 6,000 hands between two Standard computers after each toss. */
+    /** The wins in 100 are from 12,000 hands after each toss, between the coach's hints and the Standard computer. */
     @Test
     fun `the odds are close to how these games really go`() {
-        val played = listOf(100 to 83, 35 to 13, 59 to 16, 73 to 42)
-        for ((hand, wins) in Endgame.hands.zip(played)) {
-            val (best, tempting) = hand.odds(hand.best).map { it.wins }
-            assertTrue(abs(best - wins.first) <= 10, "${hand.id}: $best")
-            assertTrue(abs(tempting - wins.second) <= 10, "${hand.id}: $tempting")
+        val played = listOf(
+            "6-7 100, 2-9 82, 6-9 81, 2-7 78, 4-7 76, 4-4 75, 4-9 70, 2-6 69, 7-9 66, 2-4 59, 4-6 58",
+            "7-8 37, 8-K 20, 8-J 20, 7-J 17, 7-K 16, J-K 8, 5-8 2, 5-7 2, 5-K 2, 5-J 1, 5-5 0",
+            "6-6 59, 5-6 57, 4-6 50, 4-5 47, 4-4 36, A-4 30, A-5 27, A-6 23",
+            "K-K 78, 2-K 64, 4-K 64, 5-K 53, 2-4 44, 2-5 34, 4-5 31",
+        )
+        for ((hand, results) in Endgame.hands.zip(played)) {
+            val wins = results.split(", ").map { it.split(" ") }.associate { (toss, wins) -> toss to wins.toDouble() }
+            val odds = WinAnalyzer.tosses(hand.view).entries.associate { (toss, odds) ->
+                toss.map { it.rank }.sorted().joinToString("-") { it.label } to 100 * odds.win
+            }
+            assertEquals(wins.keys, odds.keys, hand.id)
+            for ((toss, win) in wins) assertEquals(win, odds.getValue(toss), 10.0, "$toss in ${hand.id}")
         }
     }
 
@@ -200,6 +225,11 @@ class LastHandTest {
     private fun orders(cards: List<Card>): List<List<Card>> =
         if (cards.isEmpty()) listOf(cards)
         else cards.flatMap { first -> orders(cards - first).map { listOf(first) + it } }
+
+    private val playFirst = Endgame.hands.single { it.id == "endgame-play-first" }
+
+    /** A second toss that does well. When these hands were played out, it won only 2 games in 100 fewer. */
+    private val nearlyAsGood = mapOf(playFirst.id to setOf(Rank.FIVE, Rank.SIX))
 
     private companion object {
         /** A share of games. The coach calls it costly to give up this much. */

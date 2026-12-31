@@ -52,7 +52,7 @@ class PlayoutTest {
                 var state = dealtHand(random).copy(dealer = dealer, hands = hands, scores = scores)
                 state = state.copy(play = PlayState(turn = dealer.other))
                 val playout = Playout(state.viewFor(Seat.YOU))
-                playout.runFromLead(countByRank(hands.computer))
+                playout.run(countByRank(hands.computer))
 
                 while (state.phase == Phase.PLAY) state = playOne(state, random)
                 val ended = PerSeat(scores.you + playout.myPoints, scores.computer + playout.opponentPoints)

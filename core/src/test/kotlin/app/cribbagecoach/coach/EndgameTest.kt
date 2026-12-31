@@ -91,9 +91,9 @@ class EndgameTest {
         assertHint(
             view, "6D 6H",
             "$danger This toss lets the computer win in the play about 40 times in 100, " +
-                "and tossing A♠ and 6♦ about 85.",
+                "and tossing A♠ and 6♦ about 75.",
         )
-        assertCostly(view, "AS 6D", "$danger Your toss wins about 45 fewer games in 100.")
+        assertCostly(view, "AS 6D", "$danger Your toss wins about 35 fewer games in 100.")
     }
 
     @Test
@@ -102,15 +102,15 @@ class EndgameTest {
         assertHint(
             toss, "9D 9H",
             "The computer needs 5 and counts first, so your best chance is to peg 4 in the play. " +
-                "This toss gets you there about 65 times in 100, and tossing 5♣ and 7♦ only about 30.",
+                "This toss gets you there about 65 times in 100, and tossing 5♣ and 7♦ only about 35.",
         )
         assertEquals(Verdict.COSTLY, feedbackOn(toss, cardsOf("5C 7D")).verdict)
 
         val onJack = answerAt(119, 113, "2D 2H 4S 9S", starter = "8H", lead = "JC")
         val chance = "The computer needs 8 and counts first, so your best chance is to peg 2 in the play. " +
             "Small cards like 2♦ are worth saving for when nothing else fits under 31."
-        assertHint(onJack, "9S", "$chance 9♠ nearly always gets you there, and 2♦ only about 60 times in 100.")
-        assertCostly(onJack, "2D", "$chance 2♦ wins about 35 fewer games in 100.")
+        assertHint(onJack, "9S", "$chance 9♠ nearly always gets you there, and 2♦ only about 65 times in 100.")
+        assertCostly(onJack, "2D", "$chance 2♦ wins about 30 fewer games in 100.")
     }
 
     @Test
